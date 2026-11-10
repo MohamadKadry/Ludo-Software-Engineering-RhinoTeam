@@ -1,0 +1,218 @@
+package Model;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ModelTest {
+    static GameState state(int count) {
+        List<PlayerSpec> specs = new ArrayList<>();
+        for (int i = 0; i < count; i++) specs.add(new PlayerSpec("Player " + i, PlayerColor.values()[i]));
+        return GameFactory.create(specs, Difficulty.EASY, new Random(19));
+    }
+    static TurnManager turns(GameState state, int... rolls) {
+        Iterator<Integer> values = Arrays.stream(rolls).boxed().toList().iterator();
+        return new TurnManager(state, values::next, new MovementService(), new GameClock(() -> 0L));
+    }
+    static List<Integer> positions(GameState state) {
+        return state.players().stream().flatMap(p -> p.pieces().stream()).map(Piece::progress).toList();
+    }
+    @ParameterizedTest @ValueSource(ints = {2, 3, 4})
+    void validPlayerCountsInitializeFourCastlePiecesAndFirstTurn(int count) {
+        GameState s = state(count); assertEquals(count, s.players().size()); assertEquals(0, s.currentPlayerIndex());
+        s.players().forEach(p -> { assertEquals(4, p.pieces().size()); assertTrue(p.pieces().stream().allMatch(Piece::inCastle)); });
+    }
+    @ParameterizedTest @ValueSource(ints = {0, 1, 5})
+    void rejectsInvalidPlayerCounts(int count) {
+        List<PlayerSpec> list = Collections.nCopies(count, new PlayerSpec("Name", PlayerColor.GREEN));
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(list, Difficulty.EASY, new Random()));
+    }
+    @ParameterizedTest @ValueSource(strings = {"", "   ", "\t\n", "\u2003"})
+    void rejectsBlankNames(String name) {
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec(name, PlayerColor.RED), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
+    }
+    @Test void rejectsNullNameAndNullPlayer() {
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec(null, PlayerColor.RED), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(Arrays.asList(null, new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
+    }
+    @Test void rejectsMissingAndDuplicateColors() {
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec("A", null), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec("A", PlayerColor.BLUE), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
+    }
+    @Test void stripsNamesAndAcceptsUnicodeAndDuplicateNicknames() {
+        var s = GameFactory.create(List.of(new PlayerSpec("  محمد  ", PlayerColor.GREEN), new PlayerSpec("محمد", PlayerColor.RED)), Difficulty.EASY, new Random());
+        assertEquals("محمد", s.players().get(0).name()); assertEquals("محمد", s.players().get(1).name());
+    }
+    @Test void rejectsUnavailableDifficultyAndNullSetup() {
+        for (Difficulty d : new Difficulty[]{Difficulty.MEDIUM, Difficulty.HARD, null})
+            assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(), d, new Random()));
+        assertThrows(IllegalArgumentException.class, () -> GameFactory.create(null, Difficulty.EASY, new Random()));
+    }
+    @Test void boardHasCorrectTopologyAndDisjointHomePaths() {
+        Board b = state(4).board(); assertEquals(52, b.route().size());
+        Set<Cell> cells = new HashSet<>(); b.route().forEach(q -> assertTrue(cells.add(q.cell())));
+        for (int i = 0; i < 52; i++) {
+            Cell a = b.route().get(i).cell(), c = b.route().get((i + 1) % 52).cell();
+            assertTrue(Math.max(Math.abs(a.column() - c.column()), Math.abs(a.row() - c.row())) == 1);
+        }
+        for (PlayerColor color : PlayerColor.values()) {
+            assertEquals(6, b.homePath(color).size());
+            assertEquals(SquareType.START, b.atProgress(color, 0).type());
+            assertEquals(color, b.atProgress(color, 0).color());
+            assertEquals(SquareType.ARROW, b.atProgress(color, 51).type());
+            assertEquals(color, b.atProgress(color, 51).color());
+            for (Square q : b.homePath(color)) { assertTrue(cells.add(q.cell())); assertEquals(SquareType.HOME, q.type()); assertEquals(color, q.color()); }
+        }
+        assertEquals(new Cell(0, 6), b.atProgress(PlayerColor.GREEN, 0).cell());
+        assertEquals(new Cell(8, 0), b.atProgress(PlayerColor.YELLOW, 0).cell());
+        assertEquals(new Cell(14, 8), b.atProgress(PlayerColor.BLUE, 0).cell());
+        assertEquals(new Cell(6, 14), b.atProgress(PlayerColor.RED, 0).cell());
+    }
+    @Test void randomProtectionCountsAndFixedSquaresHoldAcrossSeeds() {
+        Set<List<Cell>> arrangements = new HashSet<>();
+        for (int seed = 0; seed < 200; seed++) {
+            Board b = EasyBoardFactory.create(new Random(seed));
+            for (SquareType type : List.of(SquareType.START, SquareType.ARROW, SquareType.PROTECTED))
+                assertEquals(4, b.route().stream().filter(q -> q.type() == type).count());
+            assertEquals(40, b.route().stream().filter(q -> q.type() == SquareType.REGULAR).count());
+            List<Cell> protectedCells = b.route().stream().filter(q -> q.type() == SquareType.PROTECTED).map(Square::cell).toList();
+            assertEquals(4, new HashSet<>(protectedCells).size()); arrangements.add(protectedCells);
+        }
+        assertTrue(arrangements.size() > 100, "Protection placement must vary with the source of randomness.");
+    }
+    @Test void exposedListsAreReadOnly() {
+        GameState s = state(2); GameSnapshot snap = turns(s, 6).snapshot();
+        assertThrows(UnsupportedOperationException.class, () -> s.players().clear());
+        assertThrows(UnsupportedOperationException.class, () -> s.currentPlayer().pieces().clear());
+        assertThrows(UnsupportedOperationException.class, () -> s.board().route().clear());
+        assertThrows(UnsupportedOperationException.class, () -> s.board().homePath(PlayerColor.GREEN).clear());
+        assertThrows(UnsupportedOperationException.class, () -> snap.players().clear());
+        assertThrows(UnsupportedOperationException.class, () -> snap.players().get(0).pieces().clear());
+        assertThrows(UnsupportedOperationException.class, () -> snap.availablePieces().clear());
+    }
+    @Test void invalidSquareCoordinatesAndMissingColorAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new Cell(-1, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Cell(0, 15));
+        assertThrows(IllegalArgumentException.class, () -> new Square(new Cell(1, 1), SquareType.HOME, null));
+    }
+    @ParameterizedTest @ValueSource(ints = {1, 2, 3, 4, 5})
+    void noCastleReleaseOnOneToFive(int die) {
+        GameState s = state(2); MovementService moves = new MovementService();
+        assertTrue(moves.availablePieces(s, 0, die).isEmpty());
+        assertFalse(moves.move(s, 0, 0, die).accepted()); assertTrue(s.currentPlayer().pieces().get(0).inCastle());
+    }
+    @Test void sixReleaseConsumesMoveAndAllowsAlternativeRouteMove() {
+        GameState s = state(2); MovementService moves = new MovementService();
+        assertTrue(moves.move(s, 0, 0, 6).accepted()); assertEquals(0, s.currentPlayer().pieces().get(0).progress());
+        assertEquals(List.of(0, 1, 2, 3), moves.availablePieces(s, 0, 6));
+        assertTrue(moves.move(s, 0, 0, 6).accepted()); assertEquals(6, s.currentPlayer().pieces().get(0).progress());
+        assertTrue(s.currentPlayer().pieces().get(1).inCastle());
+    }
+    @Test void movementRejectsWrongOwnerAndBadPieceWithoutChangingData() {
+        GameState s = state(2); MovementService moves = new MovementService(); List<Integer> before = positions(s);
+        assertFalse(moves.move(s, 1, 0, 6).accepted()); assertFalse(moves.move(s, 0, -1, 6).accepted());
+        assertFalse(moves.move(s, 0, 4, 6).accepted()); assertEquals(before, positions(s));
+    }
+    @Test void routeEndsAtOwnArrowWithoutInventingAnExtraLap() {
+        GameState s = state(2); MovementService moves = new MovementService(); s.currentPlayer().pieces().get(0).setProgress(50);
+        assertFalse(moves.move(s, 0, 0, 2).accepted()); assertEquals(50, s.currentPlayer().pieces().get(0).progress());
+        assertTrue(moves.move(s, 0, 0, 1).accepted()); assertEquals(51, s.currentPlayer().pieces().get(0).progress());
+        MoveResult outsideScope = moves.move(s, 0, 0, 1);
+        assertFalse(outsideScope.accepted()); assertTrue(outsideScope.message().contains("Iteration 2"));
+        assertEquals(51, s.currentPlayer().pieces().get(0).progress());
+    }
+    @Test void anotherColorsArrowIsTraversedNormally() {
+        GameState s = state(2); s.currentPlayer().pieces().get(0).setProgress(11);
+        assertTrue(new MovementService().move(s, 0, 0, 2).accepted()); assertEquals(13, s.currentPlayer().pieces().get(0).progress());
+    }
+    @Test void captureAndBlocksAreNotAccidentallyImplementedInIterationOne() {
+        GameState s = state(2); s.players().get(0).pieces().get(0).setProgress(12);
+        s.players().get(1).pieces().get(0).setProgress(0); s.players().get(1).pieces().get(1).setProgress(0);
+        assertTrue(new MovementService().move(s, 0, 0, 1).accepted());
+        assertEquals(0, s.players().get(1).pieces().get(0).progress()); assertEquals(0, s.players().get(1).pieces().get(1).progress());
+    }
+    @Test void standardDieUsesAUniformBoundedGenerator() {
+        RandomDie die = new RandomDie(new Random(43)); Set<Integer> found = new HashSet<>();
+        for (int i = 0; i < 10000; i++) { int n = die.roll(); assertTrue(n >= 1 && n <= 6); found.add(n); }
+        assertEquals(Set.of(1,2,3,4,5,6), found);
+    }
+    @Test void noMoveOneToFivePassesAndResets() {
+        TurnManager t = turns(state(2), 4); assertTrue(t.roll().accepted());
+        assertEquals(1, t.snapshot().currentPlayer()); assertEquals(TurnPhase.READY_TO_ROLL, t.snapshot().phase()); assertEquals(0, t.snapshot().consecutiveSixes());
+        assertEquals(0, t.snapshot().lastRollPlayer()); assertEquals(4, t.snapshot().lastRoll());
+    }
+    @ParameterizedTest @ValueSource(ints = {2,3,4})
+    void turnsWrapInEntryOrder(int count) {
+        TurnManager t = turns(state(count), 1,1,1,1);
+        for (int i = 0; i < count; i++) { t.roll(); assertEquals((i + 1) % count, t.snapshot().currentPlayer()); }
+    }
+    @Test void thirdSixCancelsOnlyThirdRollAndKeepsEarlierMoves() {
+        GameState s = state(2); TurnManager t = turns(s, 6,6,6);
+        t.roll(); t.selectPiece(0,0); t.roll(); t.selectPiece(0,0);
+        assertEquals(6, s.players().get(0).pieces().get(0).progress()); List<Integer> before = positions(s);
+        t.roll(); assertEquals(before, positions(s)); assertEquals(1, t.snapshot().currentPlayer());
+        assertEquals(0, t.snapshot().consecutiveSixes()); assertTrue(t.snapshot().message().contains("third"));
+    }
+    @Test void unusableSixKeepsPlayerAndAllowsAnotherRoll() {
+        GameState s = state(2); s.currentPlayer().pieces().forEach(p -> p.setProgress(51));
+        TurnManager t = turns(s, 6,6,6);
+        t.roll(); assertEquals(0, t.snapshot().currentPlayer()); assertEquals(1, t.snapshot().consecutiveSixes());
+        assertEquals(TurnPhase.READY_TO_ROLL, t.snapshot().phase()); assertTrue(t.snapshot().availablePieces().isEmpty());
+        t.roll(); assertEquals(2, t.snapshot().consecutiveSixes()); t.roll(); assertEquals(1, t.snapshot().currentPlayer());
+    }
+    @Test void ordinaryOneToFiveResetsSixCountAcrossTurns() {
+        GameState s = state(2); TurnManager t = turns(s, 6,1,1,6,6);
+        t.roll(); t.selectPiece(0,0); t.roll(); t.selectPiece(0,0); t.roll();
+        assertEquals(0, t.snapshot().currentPlayer());
+        t.roll(); t.selectPiece(0,0); t.roll();
+        assertEquals(TurnPhase.AWAITING_SELECTION, t.snapshot().phase()); assertEquals(2, t.snapshot().consecutiveSixes());
+    }
+    @Test void prematureRerollDoesNotConsumeDieOrAlterPositions() {
+        GameState s = state(2); TurnManager t = turns(s, 6,2); t.roll(); List<Integer> before = positions(s);
+        assertFalse(t.roll().accepted()); assertEquals(6, t.snapshot().lastRoll()); assertEquals(before, positions(s));
+        t.selectPiece(0,0); t.roll(); assertEquals(2, t.snapshot().lastRoll());
+    }
+    @Test void invalidSelectionKeepsPendingRollAndSupportedChoices() {
+        GameState s = state(2); TurnManager t = turns(s, 6); t.roll(); List<Integer> before = positions(s);
+        assertFalse(t.selectPiece(1,0).accepted()); assertFalse(t.selectPiece(0,99).accepted());
+        assertEquals(before, positions(s)); assertEquals(TurnPhase.AWAITING_SELECTION, t.snapshot().phase());
+        assertEquals(List.of(0,1,2,3), t.snapshot().availablePieces()); assertTrue(t.selectPiece(0,0).accepted());
+    }
+    @Test void selectionBeforeRollAndDoubleSelectionAreRejected() {
+        GameState s = state(2); TurnManager t = turns(s, 6);
+        assertFalse(t.selectPiece(0,0).accepted()); t.roll(); t.selectPiece(0,0);
+        assertFalse(t.selectPiece(0,1).accepted()); assertTrue(s.currentPlayer().pieces().get(1).inCastle());
+    }
+    @Test void injectedInvalidDieValuesCannotChangeTurnsOrPieces() {
+        GameState s = state(2); TurnManager t = turns(s, 0,7); List<Integer> before = positions(s);
+        assertFalse(t.roll().accepted()); assertFalse(t.roll().accepted());
+        assertEquals(0, t.snapshot().lastRoll()); assertEquals(0, t.snapshot().currentPlayer()); assertEquals(before, positions(s));
+    }
+    @Test void clockStartsAtZeroAndDoesNotChangeGameState() {
+        AtomicLong nanos = new AtomicLong(2_000_000_000L); GameClock clock = new GameClock(nanos::get);
+        assertEquals(0, clock.elapsedSeconds()); nanos.addAndGet(3_661_900_000_000L);
+        assertEquals(3661, clock.elapsedSeconds()); assertEquals("01:01:01", GameClock.format(clock.elapsedSeconds()));
+        assertEquals("00:00:00", GameClock.format(0)); assertEquals("00:00:59", GameClock.format(59));
+        assertEquals("00:01:00", GameClock.format(60)); assertEquals("100:00:00", GameClock.format(360000));
+    }
+    @Test void randomizedLongRunsMaintainOwnershipBoundsAndPhaseInvariants() {
+        for (int seed = 0; seed < 20; seed++) {
+            GameState s = state(4); TurnManager t = new TurnManager(s, new RandomDie(new Random(seed)), new MovementService(), new GameClock(() -> 0L));
+            for (int step = 0; step < 500; step++) {
+                GameSnapshot snap = t.snapshot();
+                if (snap.phase() == TurnPhase.READY_TO_ROLL) assertTrue(t.roll().accepted());
+                else {
+                    List<Integer> before = positions(s);
+                    assertFalse(t.selectPiece((snap.currentPlayer() + 1) % 4, 0).accepted()); assertEquals(before, positions(s));
+                    assertTrue(t.selectPiece(snap.currentPlayer(), snap.availablePieces().get(0)).accepted());
+                }
+                assertTrue(positions(s).stream().allMatch(p -> p >= -1 && p <= 51));
+                assertTrue(t.snapshot().consecutiveSixes() >= 0 && t.snapshot().consecutiveSixes() <= 2);
+                if (t.snapshot().phase() == TurnPhase.AWAITING_SELECTION) assertFalse(t.snapshot().availablePieces().isEmpty());
+            }
+        }
+    }
+}
