@@ -20,14 +20,27 @@ public final class Bidi {
     private Bidi() { }
 
     /**
-     * Returns the text wrapped in one directional isolate, for display only.
-     * Bidirectional control characters already inside the text are removed first, so a
-     * name cannot reorder or hide the text that follows it. {@code null} becomes "".
+     * Returns the text ready to be placed inside a left-to-right UI line, for display only.
+     * Bidirectional control characters already inside the text are removed first, so a name
+     * cannot reorder or hide the text that follows it. {@code null} becomes "".
+     *
+     * <p>Only text containing right-to-left letters (Hebrew, Arabic) is wrapped in an isolate.
+     * Left-to-right text cannot reorder an English line, and Java draws the isolate characters
+     * as visible boxes when a line contains no right-to-left text, so it is returned unwrapped.
      */
     public static String isolate(String text) {
         if (text == null) return "";
         String clean = stripControls(text);
-        return clean.isEmpty() ? clean : FSI + clean + PDI;
+        return containsRightToLeft(clean) ? FSI + clean + PDI : clean;
+    }
+
+    /** True when the text contains at least one strong right-to-left character (Hebrew, Arabic and other RTL scripts). */
+    public static boolean containsRightToLeft(String text) {
+        if (text == null) return false;
+        return text.codePoints().anyMatch(cp -> {
+            byte d = Character.getDirectionality(cp);
+            return d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC;
+        });
     }
 
     /** Removes the explicit bidirectional formatting characters U+200E, U+200F, U+202A-U+202E and U+2066-U+2069. */
