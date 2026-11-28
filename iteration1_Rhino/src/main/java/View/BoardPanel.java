@@ -17,7 +17,7 @@ public final class BoardPanel extends JPanel {
     public BoardPanel(BiConsumer<Integer, Integer> selection) {
         this.selection = selection; setName("board"); setBackground(Color.WHITE);
         setPreferredSize(new Dimension(660, 660)); setMinimumSize(new Dimension(300, 300));
-        getAccessibleContext().setAccessibleName("Easy Ludo board; numbered piece buttons are also available in the side panel");
+        getAccessibleContext().setAccessibleName("Ludo board; numbered piece buttons are also available in the side panel");
         ToolTipManager.sharedInstance().registerComponent(this);
         addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -39,9 +39,10 @@ public final class BoardPanel extends JPanel {
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int size = Math.max(1, Math.min(getWidth() - 28, getHeight() - 28));
-            double unit = size / 15.0; int ox = (getWidth() - size) / 2, oy = (getHeight() - size) / 2;
+            double unit = size / (double)snapshot.board().gridSize(); int ox = (getWidth() - size) / 2, oy = (getHeight() - size) / 2;
+            int offset = (snapshot.board().gridSize()-15)/2;
             for (PlayerColor color : PlayerColor.values()) drawCastle(g, color, ox, oy, unit);
-            g.setColor(new Color(235, 238, 247)); g.fillRect(ox + (int)(6 * unit), oy + (int)(6 * unit), (int)(3 * unit), (int)(3 * unit));
+            g.setColor(new Color(235, 238, 247)); g.fillRect(ox + (int)((6 + offset) * unit), oy + (int)((6 + offset) * unit), (int)(3 * unit), (int)(3 * unit));
             for (Square square : snapshot.board().route()) drawSquare(g, square, ox, oy, unit);
             for (PlayerColor color : PlayerColor.values())
                 for (Square square : snapshot.board().homePath(color)) drawSquare(g, square, ox, oy, unit);
@@ -68,10 +69,12 @@ public final class BoardPanel extends JPanel {
         } finally { g.dispose(); }
     }
     private void drawCastle(Graphics2D g, PlayerColor color, int ox, int oy, double unit) {
-        int col = color == PlayerColor.YELLOW || color == PlayerColor.BLUE ? 9 : 0;
-        int row = color == PlayerColor.RED || color == PlayerColor.BLUE ? 9 : 0;
+        int offset = (snapshot.board().gridSize()-15)/2;
+        boolean advanced = offset > 0;
+        int col = offset + ((advanced ? color == PlayerColor.GREEN || color == PlayerColor.YELLOW : color == PlayerColor.YELLOW || color == PlayerColor.BLUE) ? 9 : 0);
+        int row = offset + ((advanced ? color == PlayerColor.BLUE || color == PlayerColor.YELLOW : color == PlayerColor.RED || color == PlayerColor.BLUE) ? 9 : 0);
         Color ink = new Color(color.rgb());
-        int x = ox + (int)(col * unit), y = oy + (int)(row * unit), side = (int)(6 * unit);
+        int x = ox + (int)(col * unit), y = oy + (int)(row * unit), side = (int)((6 + offset) * unit);
         g.setColor(ink); g.fillRoundRect(x, y, side, side, 18, 18);
         g.setColor(Color.WHITE); g.fillRoundRect(x + (int)(unit * .55), y + (int)(unit * .55), (int)(4.9 * unit), (int)(4.9 * unit), 14, 14);
         g.setColor(ink); g.setFont(new Font("Segoe UI", Font.BOLD, Math.max(10, (int)(unit * .35))));
@@ -82,19 +85,21 @@ public final class BoardPanel extends JPanel {
         g.drawString(text, x + (int)(unit * .7), y + (int)(unit * 1.15));
     }
     private Point castleCenter(PlayerColor color, int piece, int ox, int oy, double unit) {
-        int col = color == PlayerColor.YELLOW || color == PlayerColor.BLUE ? 9 : 0;
-        int row = color == PlayerColor.RED || color == PlayerColor.BLUE ? 9 : 0;
+        int offset = (snapshot.board().gridSize()-15)/2;
+        boolean advanced = offset > 0;
+        int col = offset + ((advanced ? color == PlayerColor.GREEN || color == PlayerColor.YELLOW : color == PlayerColor.YELLOW || color == PlayerColor.BLUE) ? 9 : 0);
+        int row = offset + ((advanced ? color == PlayerColor.BLUE || color == PlayerColor.YELLOW : color == PlayerColor.RED || color == PlayerColor.BLUE) ? 9 : 0);
         return new Point((int)(ox + (col + 2 + (piece % 2) * 2) * unit), (int)(oy + (row + 2.25 + (piece / 2) * 2) * unit));
     }
     private void drawSquare(Graphics2D g, Square square, int ox, int oy, double unit) {
         int x = ox + (int)(square.cell().column() * unit), y = oy + (int)(square.cell().row() * unit);
         int right = ox + (int)((square.cell().column() + 1) * unit), bottom = oy + (int)((square.cell().row() + 1) * unit);
         Color color = square.color() == null ? Theme.INK : new Color(square.color().rgb());
-        g.setColor(square.type() == SquareType.HOME || square.type() == SquareType.START ? blend(color) : Color.WHITE);
+        g.setColor(switch(square.type()) { case HOME, START -> blend(color); case QUESTION -> switch(square.questionDifficulty()){case EASY -> new Color(76,175,80);case MEDIUM -> new Color(255,213,79);case HARD -> new Color(239,83,80);}; case SURPRISE -> new Color(206,147,216); default -> Color.WHITE; });
         g.fillRect(x, y, right - x, bottom - y); g.setColor(new Color(159, 169, 186)); g.drawRect(x, y, right - x, bottom - y);
         String symbol = switch (square.type()) {
-            case START -> "#"; case PROTECTED -> "★";
-            case ARROW -> switch (square.color()) { case GREEN -> "→"; case YELLOW -> "↓"; case BLUE -> "←"; case RED -> "↑"; };
+            case START -> "#"; case PROTECTED -> "★"; case QUESTION -> "?"; case SURPRISE -> "!";
+            case ARROW -> { int mid=snapshot.board().gridSize()/2; int dx=mid-square.cell().column(), dy=mid-square.cell().row(); yield Math.abs(dx)>Math.abs(dy)?(dx>0?"→":"←"):(dy>0?"↓":"↑"); }
             case HOME -> "·"; default -> "";
         };
         g.setColor(color); g.setFont(new Font("Segoe UI Symbol", Font.BOLD, Math.max(12, (int)(unit * .6))));

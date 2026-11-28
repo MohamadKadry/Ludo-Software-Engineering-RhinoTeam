@@ -1,0 +1,30 @@
+1	EASY	Which MVC component displays the Ludo board?	View	Model	Controller	Repository	0
+2	EASY	Which MVC component stores piece positions and game rules?	View	Controller	README	Model	3
+3	EASY	What is the main purpose of a Sprint Review?	Replace all developers	Write only documentation	Inspect the increment and adapt the Product Backlog	Assign blame for defects	2
+4	EASY	What is a test case?	A programming language	A set of inputs, steps and expected results	A GitHub username	A game color	1
+5	EASY	What does a Git commit record?	A snapshot of tracked changes	A running Java process	A new operating system	An automatic unit test	0
+6	EASY	What is encapsulation in object-oriented programming?	Running code without classes	Duplicating every method	Storing only global variables	Bundling data and behavior with controlled access	3
+7	EASY	In MVC, who should decide whether a piece can move?	Font renderer	Window title	Model game logic	Board paint method	2
+8	EASY	Who is accountable for maximizing product value in Scrum?	GitHub administrator	Product Owner	Only the tester	Only the Scrum Master	1
+9	EASY	What is regression testing?	Retesting existing behavior after changes	Testing only a new color	Deleting old tests	Testing without expected results	0
+10	EASY	What does a design pattern describe?	A specific Java compiler	A mandatory GUI color	A single executable file	A reusable solution to a recurring design problem	3
+11	MEDIUM	What is a typical advantage of microservices architecture?	No need for monitoring	All services must share one codebase	Independent deployment of services	No network communication	2
+12	MEDIUM	What is a common disadvantage of microservices?	They forbid APIs	Operational and distributed-system complexity	Every service must use Swing	They cannot be tested	1
+13	MEDIUM	In event-driven architecture, what usually triggers a consumer?	An event published by a producer	A scheduled full database reset	A manual source-code merge	A UI font change	0
+14	MEDIUM	What is a challenge of event-driven systems?	No support for loose coupling	All consumers run in one thread	Events cannot carry data	Tracing and ordering asynchronous events	3
+15	MEDIUM	What is the main goal of hexagonal architecture?	Require six services	Avoid all testing	Keep domain logic independent of external interfaces	Place all rules in the UI	2
+16	MEDIUM	What is an advantage of ports and adapters?	It prevents dependency injection	Adapters can be replaced without rewriting core rules	The system needs no interfaces	It removes all code duplication	1
+17	MEDIUM	How does pipes-and-filters architecture process data?	Through a sequence of independent transformations	Only through a single shared UI	By directly editing source files	Without passing data between components	0
+18	MEDIUM	Which limitation may arise in pipes-and-filters systems?	All filters must be graphical	No components can be reused	No data can be streamed	Conversion and coordination overhead between filters	3
+19	MEDIUM	What is a benefit of layered architecture?	No dependencies between layers	No need for APIs	Clear separation of responsibilities	Automatic elimination of bugs	2
+20	MEDIUM	What is a possible disadvantage of too many layers?	The database disappears	Extra indirection and performance overhead	Impossible unit testing	All classes must be static	1
+21	HARD	What does CQRS separate?	Read/query models from write/command models	Java source from bytecode	Players by color only	Views from screen resolution	0
+22	HARD	When might CQRS be unnecessarily complex?	When reads and writes have very different scaling needs	When query models differ greatly from command models	When independent optimization is required	For a small application with simple read/write needs	3
+23	HARD	Why is eventual consistency common in asynchronous event-driven systems?	Events cannot be persisted	Messages always arrive simultaneously	Consumers may process updates at different times	Every update is applied in a single atomic transaction	2
+24	HARD	Which dependency direction best matches hexagonal architecture?	Domain logic imports every adapter	Adapters depend on core-defined ports	Core domain depends directly on Swing widgets	Database drivers define game rules	1
+25	HARD	Which design concern grows when a transaction spans multiple services?	Distributed consistency and failure handling	Local variable naming	Button font selection	Java package capitalization only	0
+26	HARD	For Rhino Ludo, what is the strongest reason to keep movement rules outside Swing painting code?	Swing cannot draw colored squares	The Model must own all buttons	GitHub requires this separation	Rules can be tested independently of the interface	3
+27	HARD	When is pipes-and-filters generally a poor fit?	When filters can run independently	When data flows through stages	When operations need tightly coupled shared mutable state	When transformations can be composed	2
+28	HARD	What is a risk of bypassing layers in a layered design?	Enforcing domain invariants	Breaking boundaries and increasing coupling	Automatically improving maintainability	Eliminating all dependencies	1
+29	HARD	What should happen when new evidence changes the work needed to meet the Sprint Goal?	Developers adapt the Sprint Backlog as they learn	Cancel all testing	Hide the change until release	Automatically extend the Sprint	0
+30	HARD	Which test best checks that the View updates after a legal Model movement?	Only a compiler syntax check	Only a spelling review	Only a question-bank count	Integration test of Model-to-View state propagation	3

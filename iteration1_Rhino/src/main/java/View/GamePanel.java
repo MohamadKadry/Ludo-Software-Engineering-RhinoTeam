@@ -7,6 +7,7 @@ import java.awt.*;
 
 public final class GamePanel extends JPanel {
     private final BoardPanel board;
+    private final JLabel title = Theme.label("Ludo", 20, true);
     private final JLabel clock = Theme.label("00:00:00", 18, true);
     private final JLabel current = Theme.label("", 22, true), die = Theme.label("-", 44, true);
     private final JLabel last = Theme.label("No roll yet", 13, false), phase = Theme.label("", 14, true);
@@ -17,7 +18,7 @@ public final class GamePanel extends JPanel {
     public GamePanel(GameActions actions) {
         super(new BorderLayout(14, 10)); setBorder(new EmptyBorder(12, 16, 12, 16)); setBackground(Theme.BACKGROUND);
         JPanel top = new JPanel(new BorderLayout()); top.setOpaque(false);
-        JLabel title = Theme.label("EASY  /  Iteration 1", 20, true); top.add(title, BorderLayout.WEST);
+        top.add(title, BorderLayout.WEST);
         clock.setName("gameClock"); top.add(clock, BorderLayout.CENTER); clock.setHorizontalAlignment(SwingConstants.CENTER);
         JButton restart = Theme.button("newGameFromBoard", "New game"); restart.addActionListener(e -> actions.newGame()); top.add(restart, BorderLayout.EAST); add(top, BorderLayout.NORTH);
         board = new BoardPanel(actions::selectPiece); add(board, BorderLayout.CENTER);
@@ -42,6 +43,7 @@ public final class GamePanel extends JPanel {
     }
     private int currentPlayerId;
     public void display(GameSnapshot snapshot) {
+        title.setText(switch(snapshot.board().gridSize()){case 15->"EASY";case 17->"MEDIUM";default->"HARD";});
         currentPlayerId = snapshot.currentPlayer();
         GameSnapshot.PlayerView active = snapshot.players().get(currentPlayerId);
         current.setText(active.name() + " / " + active.color().label()); current.setToolTipText(active.name()); current.setForeground(new Color(active.color().rgb()));
