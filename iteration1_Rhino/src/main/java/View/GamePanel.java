@@ -49,7 +49,7 @@ public final class GamePanel extends JPanel {
             players[i].setVisible(i < snapshot.players().size());
             if (i < snapshot.players().size()) {
                 var player = snapshot.players().get(i); long out = player.pieces().stream().filter(p -> !p.inCastle()).count();
-                players[i].setText((i == currentPlayerId ? " > " : "   ") + player.name() + " - " + out + "/4 on route");
+                players[i].setText((i == currentPlayerId ? " > " : "   ") + player.name() + " - " + out + "/4 out of castle");
                 players[i].setToolTipText(player.name() + " (" + player.color().label() + ")");
             }
         }

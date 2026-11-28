@@ -50,7 +50,7 @@ public final class BoardPanel extends JPanel {
             for (GameSnapshot.PlayerView player : snapshot.players()) {
                 for (GameSnapshot.PieceView piece : player.pieces()) {
                     if (piece.inCastle()) drawPiece(g, player, piece, castleCenter(player.color(), piece.id(), ox, oy, unit), unit * .30);
-                    else occupied.computeIfAbsent(snapshot.board().atProgress(player.color(), piece.progress()).cell(), k -> new ArrayList<>())
+                    else occupied.computeIfAbsent(snapshot.board().pieceSquare(player.color(), piece.progress()).cell(), k -> new ArrayList<>())
                         .add(new int[]{player.id(), piece.id()});
                 }
             }

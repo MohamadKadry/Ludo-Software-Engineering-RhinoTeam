@@ -116,13 +116,17 @@ class ModelTest {
         assertFalse(moves.move(s, 1, 0, 6).accepted()); assertFalse(moves.move(s, 0, -1, 6).accepted());
         assertFalse(moves.move(s, 0, 4, 6).accepted()); assertEquals(before, positions(s));
     }
-    @Test void routeEndsAtOwnArrowWithoutInventingAnExtraLap() {
+    @Test void followsOwnHomePathAndFinishesOnlyOnAnExactRoll() {
         GameState s = state(2); MovementService moves = new MovementService(); s.currentPlayer().pieces().get(0).setProgress(50);
-        assertFalse(moves.move(s, 0, 0, 2).accepted()); assertEquals(50, s.currentPlayer().pieces().get(0).progress());
-        assertTrue(moves.move(s, 0, 0, 1).accepted()); assertEquals(51, s.currentPlayer().pieces().get(0).progress());
-        MoveResult outsideScope = moves.move(s, 0, 0, 1);
-        assertFalse(outsideScope.accepted()); assertTrue(outsideScope.message().contains("Iteration 2"));
-        assertEquals(51, s.currentPlayer().pieces().get(0).progress());
+        Piece piece = s.currentPlayer().pieces().get(0);
+        assertTrue(moves.move(s, 0, 0, 2).accepted());
+        assertEquals(52, piece.progress());
+        assertEquals(s.board().homePath(s.currentPlayer().color()).get(0), s.board().pieceSquare(s.currentPlayer().color(), piece.progress()));
+        assertFalse(moves.move(s, 0, 0, 6).accepted());
+        assertEquals(52, piece.progress());
+        assertTrue(moves.move(s, 0, 0, 5).accepted());
+        assertEquals(s.board().finishProgress(s.currentPlayer().color()), piece.progress());
+        assertFalse(moves.move(s, 0, 0, 1).accepted());
     }
     @Test void anotherColorsArrowIsTraversedNormally() {
         GameState s = state(2); s.currentPlayer().pieces().get(0).setProgress(11);
@@ -195,7 +199,7 @@ class ModelTest {
         assertEquals(0, t.snapshot().consecutiveSixes()); assertTrue(t.snapshot().message().contains("third"));
     }
     @Test void unusableSixKeepsPlayerAndAllowsAnotherRoll() {
-        GameState s = state(2); s.currentPlayer().pieces().forEach(p -> p.setProgress(51));
+        GameState s = state(2); s.currentPlayer().pieces().forEach(p -> p.setProgress(52));
         TurnManager t = turns(s, 6,6,6);
         t.roll(); assertEquals(0, t.snapshot().currentPlayer()); assertEquals(1, t.snapshot().consecutiveSixes());
         assertEquals(TurnPhase.READY_TO_ROLL, t.snapshot().phase()); assertTrue(t.snapshot().availablePieces().isEmpty());
@@ -247,7 +251,10 @@ class ModelTest {
                     assertFalse(t.selectPiece((snap.currentPlayer() + 1) % 4, 0).accepted()); assertEquals(before, positions(s));
                     assertTrue(t.selectPiece(snap.currentPlayer(), snap.availablePieces().get(0)).accepted());
                 }
-                assertTrue(positions(s).stream().allMatch(p -> p >= -1 && p <= 51));
+                for (Player player : s.players()) {
+                    assertTrue(player.pieces().stream().allMatch(p -> p.progress() >= -1
+                        && p.progress() <= s.board().finishProgress(player.color())));
+                }
                 assertTrue(t.snapshot().consecutiveSixes() >= 0 && t.snapshot().consecutiveSixes() <= 2);
                 if (t.snapshot().phase() == TurnPhase.AWAITING_SELECTION) assertFalse(t.snapshot().availablePieces().isEmpty());
             }
