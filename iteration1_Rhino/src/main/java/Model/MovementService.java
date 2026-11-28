@@ -6,9 +6,11 @@ import java.util.*;
 public final class MovementService {
     public List<Integer> availablePieces(GameState state, int playerId, int die) {
         if (die < 1 || die > 6) throw new IllegalArgumentException("The standard die must be 1-6.");
+        if (state.finished() || state.hasRank(state.players().get(playerId))) return List.of();
         return destinations(state, state.players().get(playerId), die).keySet().stream().toList();
     }
     public MoveResult move(GameState state, int playerId, int pieceId, int die) {
+        if (state.finished()) return new MoveResult(false, "This game has ended.");
         if (playerId != state.currentPlayerIndex()) return new MoveResult(false, "Only the current player can move.");
         if (pieceId < 0 || pieceId >= 4) return new MoveResult(false, "Choose one of your four pieces.");
         Piece piece = state.currentPlayer().pieces().get(pieceId);
@@ -25,6 +27,7 @@ public final class MovementService {
         Piece captured = capturableOpponent(state, player, destination);
         piece.setProgress(next);
         if (captured != null) captured.setProgress(-1);
+        state.recordFinisher(player);
         return new MoveResult(true, state.currentPlayer().name() + " moved piece " + (pieceId + 1)
             + (next == 0 ? " to its start square." : " forward " + steps + " steps.")
             + (captured == null ? "" : " An opponent piece returned to its castle."));

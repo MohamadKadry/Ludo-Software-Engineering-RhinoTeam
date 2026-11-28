@@ -205,6 +205,25 @@ class ModelTest {
         assertEquals(TurnPhase.READY_TO_ROLL, t.snapshot().phase()); assertTrue(t.snapshot().availablePieces().isEmpty());
         t.roll(); assertEquals(2, t.snapshot().consecutiveSixes()); t.roll(); assertEquals(1, t.snapshot().currentPlayer());
     }
+    @Test void ranksFinishersInOrderSkipsThemAndEndsWhenOnePlayerRemains() {
+        GameState s = state(3);
+        for (Player player : s.players().subList(0, 2)) {
+            int finish = s.board().finishProgress(player.color());
+            player.pieces().forEach(piece -> piece.setProgress(finish));
+            player.pieces().get(0).setProgress(finish - (player.id() == 0 ? 6 : 1));
+        }
+        TurnManager t = turns(s, 6, 1);
+        assertTrue(t.roll().accepted());
+        assertTrue(t.selectPiece(0, 0).accepted());
+        assertEquals(List.of(0), t.snapshot().ranking());
+        assertEquals(1, t.snapshot().currentPlayer());
+        assertTrue(t.roll().accepted());
+        assertTrue(t.selectPiece(1, 0).accepted());
+        assertEquals(List.of(0, 1, 2), t.snapshot().ranking());
+        assertTrue(t.snapshot().finished());
+        assertFalse(t.roll().accepted());
+        assertFalse(t.selectPiece(2, 0).accepted());
+    }
     @Test void ordinaryOneToFiveResetsSixCountAcrossTurns() {
         GameState s = state(2); TurnManager t = turns(s, 6,1,1,6,6);
         t.roll(); t.selectPiece(0,0); t.roll(); t.selectPiece(0,0); t.roll();
@@ -245,6 +264,7 @@ class ModelTest {
             GameState s = state(4); TurnManager t = new TurnManager(s, new RandomDie(new Random(seed)), new MovementService(), new GameClock(() -> 0L));
             for (int step = 0; step < 500; step++) {
                 GameSnapshot snap = t.snapshot();
+                if (snap.finished()) break;
                 if (snap.phase() == TurnPhase.READY_TO_ROLL) assertTrue(t.roll().accepted());
                 else {
                     List<Integer> before = positions(s);

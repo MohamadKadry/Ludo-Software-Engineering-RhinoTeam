@@ -56,7 +56,11 @@ public final class GamePanel extends JPanel {
         die.setText(snapshot.lastRoll() == 0 ? "-" : Integer.toString(snapshot.lastRoll()));
         last.setText(snapshot.lastRollPlayer() < 0 ? "No roll yet" : "Last roll by " + snapshot.players().get(snapshot.lastRollPlayer()).name());
         roll.setEnabled(snapshot.phase() == TurnPhase.READY_TO_ROLL);
-        phase.setText(snapshot.phase() == TurnPhase.READY_TO_ROLL ? "Ready to roll" : "Choose a highlighted piece");
+        phase.setText(switch (snapshot.phase()) {
+            case READY_TO_ROLL -> "Ready to roll";
+            case AWAITING_SELECTION -> "Choose a highlighted piece";
+            case FINISHED -> "Match complete";
+        });
         for (int i = 0; i < pieces.length; i++) {
             pieces[i].setEnabled(snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
             pieces[i].setToolTipText(active.name() + ", piece " + (i + 1) + (active.pieces().get(i).inCastle() ? " in castle" : " on route"));

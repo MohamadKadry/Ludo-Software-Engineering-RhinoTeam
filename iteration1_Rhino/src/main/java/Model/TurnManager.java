@@ -11,6 +11,7 @@ public final class TurnManager {
     private TurnPhase phase = TurnPhase.READY_TO_ROLL;
     private int sixes, lastRoll, lastRollPlayer = -1;
     private List<Integer> available = List.of();
+    private long finishedAt;
     private String message;
     public TurnManager(GameState state, Die die, MovementService movement, GameClock clock) {
         this.state = Objects.requireNonNull(state); this.die = Objects.requireNonNull(die);
@@ -18,6 +19,7 @@ public final class TurnManager {
         message = state.currentPlayer().name() + " starts. Roll the die.";
     }
     public MoveResult roll() {
+        if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase != TurnPhase.READY_TO_ROLL) return reject("Choose an eligible piece before rolling again.");
         int result = die.roll();
         if (result < 1 || result > 6) return reject("The die returned an invalid value. No game data was changed.");
@@ -38,12 +40,20 @@ public final class TurnManager {
         return accept(player + " rolled " + result + ". Choose a highlighted piece or its button.");
     }
     public MoveResult selectPiece(int playerId, int pieceId) {
+        if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase != TurnPhase.AWAITING_SELECTION) return reject("Roll the die before selecting a piece.");
         MoveResult result = movement.move(state, playerId, pieceId, lastRoll);
         if (!result.accepted()) return reject(result.message());
         phase = TurnPhase.READY_TO_ROLL; available = List.of();
-        if (lastRoll != 6) advance();
-        return accept(result.message() + " " + (lastRoll == 6 ? "The 6 grants another roll." : nextPrompt()));
+        if (state.finished()) {
+            phase = TurnPhase.FINISHED;
+            sixes = 0;
+            finishedAt = clock.elapsedSeconds();
+            return accept(result.message() + " Match complete.");
+        }
+        boolean extraRoll = lastRoll == 6 && !state.hasRank(state.currentPlayer());
+        if (!extraRoll) advance();
+        return accept(result.message() + " " + (extraRoll ? "The 6 grants another roll." : nextPrompt()));
     }
     private String nextPrompt() { return state.currentPlayer().name() + " can roll now."; }
     private void advance() { state.advancePlayer(); sixes = 0; available = List.of(); phase = TurnPhase.READY_TO_ROLL; }
@@ -53,6 +63,7 @@ public final class TurnManager {
         List<GameSnapshot.PlayerView> players = state.players().stream().map(p -> new GameSnapshot.PlayerView(
             p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress())).toList())).toList();
         return new GameSnapshot(state.board(), players, state.currentPlayerIndex(), phase, lastRoll,
-            lastRollPlayer, sixes, available, clock.elapsedSeconds(), message);
+            lastRollPlayer, sixes, available, phase == TurnPhase.FINISHED ? finishedAt : clock.elapsedSeconds(),
+            message, state.ranking());
     }
 }
