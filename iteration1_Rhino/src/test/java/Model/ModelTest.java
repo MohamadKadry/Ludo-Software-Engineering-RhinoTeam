@@ -149,6 +149,29 @@ class ModelTest {
         assertTrue(rival.pieces().get(0).inCastle());
         assertEquals(arrow, mover.pieces().get(0).progress());
     }
+    @Test void opposingBlockAllowsPartialMoveOnlyWithoutAFullAlternative() {
+        GameState s = state(2);
+        Player mover = s.players().get(0), rival = s.players().get(1);
+        mover.pieces().get(0).setProgress(10);
+        mover.pieces().get(1).setProgress(20);
+        rival.pieces().get(0).setProgress(0);
+        rival.pieces().get(1).setProgress(0);
+        MovementService moves = new MovementService();
+        assertEquals(List.of(1), moves.availablePieces(s, 0, 4));
+        assertFalse(moves.move(s, 0, 0, 4).accepted());
+        mover.pieces().get(1).setProgress(-1);
+        assertTrue(moves.move(s, 0, 0, 4).accepted());
+        assertEquals(12, mover.pieces().get(0).progress());
+        assertFalse(moves.move(s, 0, 0, 1).accepted());
+        rival.pieces().get(1).setProgress(1);
+        assertTrue(moves.move(s, 0, 0, 1).accepted());
+    }
+    @Test void cannotReleaseOntoAnOpposingBlock() {
+        GameState s = state(2);
+        s.players().get(1).pieces().get(0).setProgress(39);
+        s.players().get(1).pieces().get(1).setProgress(39);
+        assertTrue(new MovementService().availablePieces(s, 0, 6).isEmpty());
+    }
     @Test void standardDieUsesAUniformBoundedGenerator() {
         RandomDie die = new RandomDie(new Random(43)); Set<Integer> found = new HashSet<>();
         for (int i = 0; i < 10000; i++) { int n = die.roll(); assertTrue(n >= 1 && n <= 6); found.add(n); }
