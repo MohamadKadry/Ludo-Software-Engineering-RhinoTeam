@@ -128,11 +128,26 @@ class ModelTest {
         GameState s = state(2); s.currentPlayer().pieces().get(0).setProgress(11);
         assertTrue(new MovementService().move(s, 0, 0, 2).accepted()); assertEquals(13, s.currentPlayer().pieces().get(0).progress());
     }
-    @Test void captureAndBlocksAreNotAccidentallyImplementedInIterationOne() {
+    @Test void opposingPiecesCanShareAProtectedStart() {
         GameState s = state(2); s.players().get(0).pieces().get(0).setProgress(12);
-        s.players().get(1).pieces().get(0).setProgress(0); s.players().get(1).pieces().get(1).setProgress(0);
+        s.players().get(1).pieces().get(0).setProgress(0);
         assertTrue(new MovementService().move(s, 0, 0, 1).accepted());
-        assertEquals(0, s.players().get(1).pieces().get(0).progress()); assertEquals(0, s.players().get(1).pieces().get(1).progress());
+        assertEquals(0, s.players().get(1).pieces().get(0).progress());
+    }
+    @Test void capturesOnlyOnLandingAndComparesPhysicalSquaresAcrossColors() {
+        GameState s = state(2);
+        Player mover = s.players().get(0), rival = s.players().get(1);
+        int arrow = rival.color().arrowIndex();
+        int rivalProgress = Math.floorMod(arrow - rival.color().startIndex(), s.board().route().size());
+        mover.pieces().get(0).setProgress(arrow - 1);
+        rival.pieces().get(0).setProgress(rivalProgress);
+        MovementService moves = new MovementService();
+        assertTrue(moves.move(s, 0, 0, 2).accepted());
+        assertEquals(rivalProgress, rival.pieces().get(0).progress());
+        mover.pieces().get(0).setProgress(arrow - 1);
+        assertTrue(moves.move(s, 0, 0, 1).accepted());
+        assertTrue(rival.pieces().get(0).inCastle());
+        assertEquals(arrow, mover.pieces().get(0).progress());
     }
     @Test void standardDieUsesAUniformBoundedGenerator() {
         RandomDie die = new RandomDie(new Random(43)); Set<Integer> found = new HashSet<>();

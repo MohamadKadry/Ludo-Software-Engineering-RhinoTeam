@@ -2,7 +2,7 @@ package Model;
 
 import java.util.*;
 
-/** Iteration 1 shared-route movement only: no capture, blockade or home-path rules. */
+/** Validates moves and resolves their landing effects. */
 public final class MovementService {
     public List<Integer> availablePieces(GameState state, int playerId, int die) {
         if (die < 1 || die > 6) throw new IllegalArgumentException("The standard die must be 1-6.");
@@ -20,8 +20,29 @@ public final class MovementService {
             return new MoveResult(false, reason);
         }
         int next = piece.inCastle() ? 0 : piece.progress() + die;
+        Player player = state.currentPlayer();
+        Square destination = state.board().atProgress(player.color(), next);
+        Piece captured = capturableOpponent(state, player, destination);
         piece.setProgress(next);
+        if (captured != null) captured.setProgress(-1);
         return new MoveResult(true, state.currentPlayer().name() + " moved piece " + (pieceId + 1)
-            + (next == 0 ? " to its start square." : " forward " + die + " steps."));
+            + (next == 0 ? " to its start square." : " forward " + die + " steps.")
+            + (captured == null ? "" : " An opponent piece returned to its castle."));
+    }
+
+    private Piece capturableOpponent(GameState state, Player mover, Square destination) {
+        if (destination.type().protectsFromCapture()) return null;
+        Piece target = null;
+        for (Player opponent : state.players()) {
+            if (opponent == mover) continue;
+            for (Piece piece : opponent.pieces()) {
+                if (!piece.inCastle() && state.board().atProgress(opponent.color(), piece.progress())
+                        .cell().equals(destination.cell())) {
+                    if (target != null) return null;
+                    target = piece;
+                }
+            }
+        }
+        return target;
     }
 }
