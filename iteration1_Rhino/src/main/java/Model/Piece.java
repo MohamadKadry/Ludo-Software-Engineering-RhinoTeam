@@ -1,6 +1,6 @@
 package Model;
 
-/** Progress is -1 in the castle, or 0..51 on the shared route. Home movement is Iteration 2. */
+/** Progress is -1 in the castle; board routes determine all other positions. */
 public final class Piece {
     private final int id;
     private int progress = -1;
@@ -9,7 +9,7 @@ public final class Piece {
     public int progress() { return progress; }
     public boolean inCastle() { return progress == -1; }
     void setProgress(int progress) {
-        if (progress < -1 || progress > 51) throw new IllegalArgumentException("Progress is outside this release's route.");
+        if (progress < -1) throw new IllegalArgumentException("Progress cannot precede the castle.");
         this.progress = progress;
     }
 }
