@@ -13,16 +13,25 @@ public final class GameController implements GameActions {
     public GameController(Supplier<Die> dice) { this.dice = Objects.requireNonNull(dice); window = new MainWindow(this); }
     public MainWindow window() { return window; }
     public void show() { window.setVisible(true); }
-    @Override public void newGame() {
-        if (turns != null && !window.confirmNewGame()) return;
-        turns = null; window.showSetup();
+@Override
+public void newGame() {
+
+    if (turns != null
+            && !turns.snapshot().finished()
+            && !window.confirmNewGame()) {
+        return;
     }
+
+    turns = null;
+    window.showSetup();
+}
     @Override public void mainMenu() { window.showHome(); }
     @Override public void startGame(List<PlayerSpec> players, Difficulty difficulty) {
         try {
             GameState state = GameFactory.create(players, difficulty, new Random());
             turns = new TurnManager(state, dice.get(), new MovementService(), new GameClock());
             window.showGame(turns.snapshot());
+            
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
     }
     @Override public void roll() { if (turns != null) { turns.roll(); window.display(turns.snapshot()); } }
@@ -30,4 +39,18 @@ public final class GameController implements GameActions {
         if (turns != null) { turns.selectPiece(playerId, pieceId); window.display(turns.snapshot()); }
     }
     @Override public void refreshClock() { if (turns != null) window.updateClock(turns.snapshot().elapsedSeconds()); }
+@Override
+public void answerQuestion(String questionId, int answerIndex) {
+
+    if (answerIndex < 0 || answerIndex >= 4) {
+        return;
+    }
+
+    System.out.println(
+        "Question ID: " + questionId
+        + " | Selected answer: " + answerIndex
+    );
+
+    // TODO: Connect to question movement logic.
+}
 }

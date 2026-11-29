@@ -38,15 +38,40 @@ public final class SetupPanel extends JPanel {
         JPanel level = new JPanel(new FlowLayout(FlowLayout.LEFT)); level.setOpaque(false);
         difficulty.setName("difficulty"); difficulty.getAccessibleContext().setAccessibleName("Difficulty");
         level.add(Theme.label("Difficulty", 15, true)); level.add(difficulty); form.add(level);
-        form.add(Theme.label("Choose a board difficulty. Advanced gameplay requires team integration.", 13, false));
+form.add(Theme.label("Choose Easy, Medium or Hard to start your game.", 13, false));
         form.add(Box.createVerticalStrut(12)); error.setForeground(new Color(170, 36, 59)); error.setName("setupError"); form.add(error);
         JPanel container = new JPanel(new BorderLayout()); container.setOpaque(false); container.add(form, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(container); scroll.setBorder(null); scroll.getVerticalScrollBar().setUnitIncrement(18);
         add(scroll, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT)); buttons.setOpaque(false);
         JButton back = Theme.button("setupBack", "Main menu"); back.addActionListener(e -> actions.mainMenu()); buttons.add(back);
-        JButton start = Theme.button("startGame", "Create game"); start.setMnemonic('S');
-        start.addActionListener(e -> actions.startGame(specifications(), (Difficulty) difficulty.getSelectedItem())); buttons.add(start);
+       JButton start = Theme.button(
+    "startGame",
+    "Create " + difficulty.getSelectedItem() + " game"
+);
+
+start.setMnemonic('S');
+
+difficulty.addActionListener(e -> {
+    start.setText(
+        "Create " + difficulty.getSelectedItem() + " game"
+    );
+    clearError();
+});
+
+start.addActionListener(e -> {
+    clearError();
+
+    Difficulty selectedDifficulty =
+        (Difficulty) difficulty.getSelectedItem();
+
+    actions.startGame(
+        specifications(),
+        selectedDifficulty
+    );
+});
+
+buttons.add(start);
         add(buttons, BorderLayout.SOUTH); count.addActionListener(e -> updateEnabledRows()); updateEnabledRows();
     }
     private void updateEnabledRows() {
