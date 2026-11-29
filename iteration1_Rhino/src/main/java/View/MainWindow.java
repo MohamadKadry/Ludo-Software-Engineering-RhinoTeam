@@ -12,7 +12,7 @@ public final class MainWindow extends JFrame {
     private final GamePanel game;
     private final Timer timer;
     public MainWindow(GameActions actions) {
-        super("Rhino - Educational Ludo - Iteration 1"); setName("rhinoWindow");
+        super("Rhino - Educational Ludo - Iteration 2 contribution"); setName("rhinoWindow");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel root = new JPanel(new BorderLayout()); setContentPane(root);
         JPanel header = new JPanel(new BorderLayout()); header.setBackground(Theme.INK); header.setBorder(new EmptyBorder(12, 22, 12, 22));
@@ -20,7 +20,7 @@ public final class MainWindow extends JFrame {
         JLabel local = Theme.label("Local play  |  2-4 players", 13, false); local.setForeground(new Color(215, 222, 240)); header.add(local, BorderLayout.EAST); root.add(header, BorderLayout.NORTH);
         setup = new SetupPanel(actions); game = new GamePanel(actions);
         content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); root.add(content, BorderLayout.CENTER);
-        JTextArea scope = new JTextArea("Iteration 1: Easy setup, shared-route movement and turns. Home movement, finishing, capture, blocks and questions are planned for later iterations.");
+        JTextArea scope = new JTextArea("Board and question-model contribution: advanced movement, dice and question dialogs require team integration.");
         scope.setEditable(false); scope.setLineWrap(true); scope.setWrapStyleWord(true); scope.setBackground(new Color(231, 234, 246)); scope.setForeground(Theme.INK);
         scope.setFont(new Font("Segoe UI", Font.PLAIN, 12)); scope.setBorder(new EmptyBorder(8, 18, 8, 18)); scope.setRows(2); root.add(scope, BorderLayout.SOUTH);
         timer = new Timer(1000, e -> actions.refreshClock());

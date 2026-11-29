@@ -55,13 +55,13 @@ public final class MovementService {
     }
 
     private boolean opposingBlock(GameState state, Player mover, int progress) {
-        if (progress >= state.board().route().size()) return false;
+        if (progress >= state.board().sharedLength(mover.color())) return false;
         Cell cell = state.board().atProgress(mover.color(), progress).cell();
         for (Player opponent : state.players()) {
             if (opponent == mover) continue;
             int occupants = 0;
             for (Piece piece : opponent.pieces()) {
-                if (onSharedRoute(state, piece) && state.board().atProgress(opponent.color(), piece.progress())
+                if (onSharedRoute(state, opponent, piece) && state.board().atProgress(opponent.color(), piece.progress())
                         .cell().equals(cell) && ++occupants == 2) return true;
             }
         }
@@ -74,7 +74,7 @@ public final class MovementService {
         for (Player opponent : state.players()) {
             if (opponent == mover) continue;
             for (Piece piece : opponent.pieces()) {
-                if (onSharedRoute(state, piece) && state.board().atProgress(opponent.color(), piece.progress())
+                if (onSharedRoute(state, opponent, piece) && state.board().atProgress(opponent.color(), piece.progress())
                         .cell().equals(destination.cell())) {
                     if (target != null) return null;
                     target = piece;
@@ -84,7 +84,7 @@ public final class MovementService {
         return target;
     }
 
-    private boolean onSharedRoute(GameState state, Piece piece) {
-        return !piece.inCastle() && piece.progress() < state.board().route().size();
+    private boolean onSharedRoute(GameState state, Player owner, Piece piece) {
+        return !piece.inCastle() && piece.progress() < state.board().sharedLength(owner.color());
     }
 }

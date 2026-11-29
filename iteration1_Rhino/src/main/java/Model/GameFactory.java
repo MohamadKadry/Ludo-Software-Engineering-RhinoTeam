@@ -6,7 +6,7 @@ import java.util.random.RandomGenerator;
 public final class GameFactory {
     private GameFactory() { }
     public static GameState create(List<PlayerSpec> specs, Difficulty difficulty, RandomGenerator random) {
-        if (difficulty != Difficulty.EASY) throw new IllegalArgumentException("This release supports Easy only. Medium and Hard are planned for Iteration 2.");
+        if (difficulty == null) throw new IllegalArgumentException("Choose a difficulty.");
         if (specs == null || specs.size() < 2 || specs.size() > 4)
             throw new IllegalArgumentException("Choose between 2 and 4 players.");
         EnumSet<PlayerColor> colors = EnumSet.noneOf(PlayerColor.class);
@@ -19,6 +19,6 @@ public final class GameFactory {
             if (!colors.add(spec.color())) throw new IllegalArgumentException("Each player needs a different color. " + spec.color().label() + " is already selected.");
             players.add(new Player(i, spec.name().strip(), spec.color()));
         }
-        return new GameState(players, EasyBoardFactory.create(random));
+        return new GameState(players, BoardFactory.forDifficulty(difficulty).createBoard(random));
     }
 }

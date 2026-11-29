@@ -95,7 +95,7 @@ class ModelTest {
     }
     @Test void invalidSquareCoordinatesAndMissingColorAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> new Cell(-1, 0));
-        assertThrows(IllegalArgumentException.class, () -> new Cell(0, 15));
+        assertThrows(IllegalArgumentException.class, () -> new Cell(0, 19));
         assertThrows(IllegalArgumentException.class, () -> new Square(new Cell(1, 1), SquareType.HOME, null));
     }
     @ParameterizedTest @ValueSource(ints = {1, 2, 3, 4, 5})

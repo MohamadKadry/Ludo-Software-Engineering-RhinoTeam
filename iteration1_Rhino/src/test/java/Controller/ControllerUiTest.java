@@ -47,9 +47,9 @@ class ControllerUiTest {
             assertTrue(((JTextArea)component("gameStatus")).getText().contains("third")); return null;
         });
     }
-    @Test void unavailableDifficultyIsExplainedAndClockIsReadable() throws Exception {
+    @Test void advancedDifficultyOpensAndClockIsReadable() throws Exception {
         edt(() -> { controller.startGame(players(), Difficulty.HARD);
-            assertTrue(((JLabel)component("setupError")).getText().contains("Easy only"));
+            assertTrue(component("board").isVisible());
             controller.startGame(players(), Difficulty.EASY); controller.refreshClock();
             assertTrue(((JLabel)component("gameClock")).getText().matches("\\d{2}:\\d{2}:\\d{2}")); return null; });
     }

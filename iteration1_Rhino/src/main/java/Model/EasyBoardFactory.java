@@ -3,8 +3,9 @@ package Model;
 import java.util.*;
 import java.util.random.RandomGenerator;
 
-public final class EasyBoardFactory {
-    private EasyBoardFactory() { }
+public final class EasyBoardFactory extends BoardFactory {
+    public EasyBoardFactory() { }
+    @Override public Board createBoard(RandomGenerator random) { return create(random); }
     public static Board create(RandomGenerator random) {
         Objects.requireNonNull(random);
         int[][] coordinates = {
