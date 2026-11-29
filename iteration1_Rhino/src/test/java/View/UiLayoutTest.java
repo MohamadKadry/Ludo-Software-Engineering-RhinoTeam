@@ -14,15 +14,12 @@ import java.util.concurrent.FutureTask;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Acceptance checks for the redesigned screens, written against the CURRENT screens.
+ * Acceptance checks for the redesigned screens: minimum window size and right-to-left names.
  *
- * <p>BLOCKED: these fail on today's GamePanel/SetupPanel (Worod's files) and are disabled so the
- * existing build stays green. They are enabled in the same commit that changes those screens,
- * once Worod has approved. They only read component names the existing ControllerUiTest uses;
- * they change no production code.
+ * <p>Enabled with the redesigned screens. They only read component names the existing
+ * ControllerUiTest uses; they change no production code.
  */
 @Tag("gui")
-@Disabled("Blocked until the approved GamePanel redesign: fails on current screens (see class comment)")
 class UiLayoutTest {
     static final String[] ESSENTIAL = {"roll", "piece0", "piece1", "piece2", "piece3", "dieResult", "currentPlayer", "gameClock", "gameStatus", "newGameFromBoard", "board"};
     private GameController controller;
