@@ -74,7 +74,7 @@ public final class BoardPanel extends JPanel {
                 g.fill(new RoundRectangle2D.Float(ox - i + 1, oy + 6 - i + i, size + 2 * i - 2, size + 2 * i - 2, 24, 24));
             }
             g.setColor(Theme.PAPER); g.fill(new RoundRectangle2D.Float(ox, oy, size, size, 18, 18));
-            float pad = Math.max(4, size * 0.012f), u = (size - 2 * pad) / 15f, bx = ox + pad, by = oy + pad;
+            float pad = Math.max(4, size * 0.012f), u = (size - 2 * pad) / snapshot.board().gridSize(), bx = ox + pad, by = oy + pad;
 
             for (PlayerColor color : PlayerColor.values()) drawCastle(g, color, bx, by, u);
             drawCentre(g, bx, by, u);
@@ -89,7 +89,7 @@ public final class BoardPanel extends JPanel {
                     if (piece.inCastle()) {
                         Point2D c = castleCenter(player.color(), piece.id(), bx, by, u);
                         drawPiece(g, player, piece, c.getX(), c.getY(), u * 0.36);
-                    } else occupied.computeIfAbsent(snapshot.board().atProgress(player.color(), piece.progress()).cell(), k -> new ArrayList<>())
+                    } else occupied.computeIfAbsent(snapshot.board().pieceSquare(player.color(), piece.progress()).cell(), k -> new ArrayList<>())
                         .add(new int[]{player.id(), piece.id()});
                 }
             }
@@ -106,10 +106,13 @@ public final class BoardPanel extends JPanel {
         } finally { g.dispose(); }
     }
 
-    private static int[] castleOrigin(PlayerColor color) {
-        int col = color == PlayerColor.YELLOW || color == PlayerColor.BLUE ? 9 : 0;
-        int row = color == PlayerColor.RED || color == PlayerColor.BLUE ? 9 : 0;
-        return new int[]{col, row};
+    private int[] castleOrigin(PlayerColor color) {
+        int offset = (snapshot.board().gridSize() - 15) / 2;
+        boolean right = offset > 0 ? color == PlayerColor.GREEN || color == PlayerColor.YELLOW
+                                   : color == PlayerColor.YELLOW || color == PlayerColor.BLUE;
+        boolean bottom = offset > 0 ? color == PlayerColor.BLUE || color == PlayerColor.YELLOW
+                                    : color == PlayerColor.RED || color == PlayerColor.BLUE;
+        return new int[]{offset + (right ? 9 : 0), offset + (bottom ? 9 : 0)};
     }
 
     private void drawCastle(Graphics2D g, PlayerColor color, float bx, float by, float u) {
@@ -153,7 +156,9 @@ public final class BoardPanel extends JPanel {
 
     private void drawCentre(Graphics2D g, float bx, float by, float u) {
         // The model's home paths run into the centre block, so only the middle cell is the shared finish.
-        float l = bx + 7 * u, t = by + 7 * u, r = bx + 8 * u, b = by + 8 * u, cx = bx + 7.5f * u, cy = by + 7.5f * u;
+        int middle = snapshot.board().gridSize() / 2;
+        float l = bx + middle * u, t = by + middle * u, r = l + u, b = t + u;
+        float cx = l + u / 2, cy = t + u / 2;
         float[][] tri = {{l, t, l, b}, {l, t, r, t}, {r, t, r, b}, {l, b, r, b}};
         PlayerColor[] side = {PlayerColor.GREEN, PlayerColor.YELLOW, PlayerColor.BLUE, PlayerColor.RED};
         for (int i = 0; i < 4; i++) {
@@ -168,6 +173,12 @@ public final class BoardPanel extends JPanel {
         Color fill = switch (square.type()) {
             case HOME -> Theme.tint(color);
             case START -> Theme.tint(color);
+            case QUESTION -> switch (square.questionDifficulty()) {
+                case EASY -> new Color(76, 175, 80);
+                case MEDIUM -> new Color(255, 213, 79);
+                case HARD -> new Color(239, 83, 80);
+            };
+            case SURPRISE -> new Color(206, 147, 216);
             default -> Theme.PAPER;
         };
         Rectangle2D cell = new Rectangle2D.Float(x, y, u, u);
@@ -182,7 +193,21 @@ public final class BoardPanel extends JPanel {
                 g.drawString("#", cx - fm.stringWidth("#") / 2f, cy + (fm.getAscent() - fm.getDescent()) / 2f);
             }
             case PROTECTED -> { g.setColor(Theme.BOARD_INK); g.fill(star(cx, cy, u * 0.33f, u * 0.15f)); }
-            case ARROW -> { g.setColor(Theme.piece(color)); g.fill(arrow(cx, cy, u * 0.34f, color)); }
+            case ARROW -> {
+                int middle = snapshot.board().gridSize() / 2;
+                int dx = middle - square.cell().column(), dy = middle - square.cell().row();
+                double angle = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : Math.PI)
+                                                          : (dy > 0 ? Math.PI / 2 : -Math.PI / 2);
+                g.setColor(Theme.piece(color));
+                g.fill(arrow(cx, cy, u * 0.34f, angle));
+            }
+            case QUESTION, SURPRISE -> {
+                String symbol = square.type() == SquareType.QUESTION ? "?" : "!";
+                g.setFont(Fonts.ui(Fonts.Weight.BOLD, Math.max(10f, u * 0.56f)));
+                g.setColor(Theme.BOARD_INK);
+                FontMetrics fm = g.getFontMetrics();
+                g.drawString(symbol, cx - fm.stringWidth(symbol) / 2f, cy + (fm.getAscent() - fm.getDescent()) / 2f);
+            }
             default -> { }
         }
     }
@@ -197,12 +222,10 @@ public final class BoardPanel extends JPanel {
         p.closePath(); return p;
     }
 
-    /** Arrow pointing into this colour's home path: green right, yellow down, blue left, red up. */
-    private static Shape arrow(float cx, float cy, float s, PlayerColor color) {
+    private static Shape arrow(float cx, float cy, float s, double angle) {
         Path2D p = new Path2D.Float();
         p.moveTo(-s, -s * 0.28f); p.lineTo(s * 0.1f, -s * 0.28f); p.lineTo(s * 0.1f, -s * 0.75f); p.lineTo(s, 0);
         p.lineTo(s * 0.1f, s * 0.75f); p.lineTo(s * 0.1f, s * 0.28f); p.lineTo(-s, s * 0.28f); p.closePath();
-        double angle = switch (color) { case GREEN -> 0; case YELLOW -> Math.PI / 2; case BLUE -> Math.PI; case RED -> -Math.PI / 2; };
         AffineTransform t = AffineTransform.getTranslateInstance(cx, cy); t.rotate(angle);
         return t.createTransformedShape(p);
     }

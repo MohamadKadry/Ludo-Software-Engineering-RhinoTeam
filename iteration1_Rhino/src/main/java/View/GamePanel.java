@@ -12,6 +12,10 @@ import java.awt.geom.Ellipse2D;
 public final class GamePanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private final BoardPanel board;
+    private final GameStatePublisher publisher = new GameStatePublisher();
+    private final JLabel level = Theme.label("EASY", 12.5f, Fonts.Weight.SEMIBOLD, Theme.FOCUS);
+    private final JLabel boostDie = Theme.label("-", 18f, Fonts.Weight.BOLD, Theme.TEXT);
+    private final JTextArea rankingArea = new Theme.MessageArea(2, 20, Fonts.Weight.REGULAR, 13f);
     private final JLabel clock = Theme.label("00:00:00", 20f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
     private final JLabel current = Theme.label(" ", 22f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
     private final JLabel turnNote = Theme.label(" ", 13f, Fonts.Weight.REGULAR, Theme.MUTED);
@@ -33,7 +37,6 @@ public final class GamePanel extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout()); top.setOpaque(false);
         top.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE_SOFT), new EmptyBorder(8, 20, 8, 20)));
-        JLabel level = Theme.label("EASY", 12.5f, Fonts.Weight.SEMIBOLD, Theme.FOCUS);
         level.getAccessibleContext().setAccessibleName("Difficulty: Easy");
         top.add(level, BorderLayout.WEST);
         clock.setName("gameClock"); clock.setHorizontalAlignment(SwingConstants.CENTER);
@@ -73,6 +76,11 @@ public final class GamePanel extends JPanel {
         die.setName("dieResult"); die.getAccessibleContext().setAccessibleName("Die result");
         dieText.add(Box.createVerticalStrut(6)); dieText.add(die); dieText.add(last);
         diceRow.add(dieText, BorderLayout.CENTER);
+        JPanel boostBox = Theme.column();
+        boostDie.setName("boostDieResult");
+        boostBox.add(Theme.label("Boost die", 12f, Fonts.Weight.REGULAR, Theme.MUTED));
+        boostBox.add(boostDie);
+        diceRow.add(boostBox, BorderLayout.EAST);
         diceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         turnBox.add(diceRow);
         turnBox.add(Box.createVerticalStrut(12));
@@ -122,11 +130,27 @@ public final class GamePanel extends JPanel {
         }
         players.setMaximumSize(new Dimension(Integer.MAX_VALUE, 124));
         rail.add(players);
+        rail.add(Box.createVerticalStrut(10));
+        rankingArea.setName("playerRanking");
+        rankingArea.getAccessibleContext().setAccessibleName("Player ranking");
+        JScrollPane ranks = new JScrollPane(rankingArea);
+        ranks.setBorder(null);
+        ranks.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+        rail.add(Theme.label("Player ranking", 13f, Fonts.Weight.SEMIBOLD, Theme.TEXT));
+        rail.add(ranks);
         rail.add(Box.createVerticalGlue());
+        publisher.addObserver(this::updatePlayerProgress);
+        publisher.addObserver(this::updateRanking);
         add(rail, BorderLayout.EAST);
     }
 
     public void display(GameSnapshot snapshot) {
+        level.setText(switch (snapshot.board().gridSize()) {
+            case 15 -> "EASY";
+            case 17 -> "MEDIUM";
+            default -> "HARD";
+        });
+        level.getAccessibleContext().setAccessibleName("Difficulty: " + level.getText());
         currentPlayerId = snapshot.currentPlayer();
         GameSnapshot.PlayerView active = snapshot.players().get(currentPlayerId);
         PlayerColor color = active.color();
@@ -134,21 +158,11 @@ public final class GamePanel extends JPanel {
         current.setForeground(Theme.text(color)); current.setToolTipText(active.name());
         turnDot.color = Theme.piece(color); turnDot.repaint();
         boolean ready = snapshot.phase() == TurnPhase.READY_TO_ROLL;
-        turnNote.setText(color.label() + "'s turn · " + (ready ? "roll the die" : "choose a highlighted piece"));
-
-        for (int i = 0; i < 4; i++) {
-            boolean shown = i < snapshot.players().size();
-            playerRows[i].setVisible(shown);
-            if (!shown) continue;
-            GameSnapshot.PlayerView p = snapshot.players().get(i);
-            long out = p.pieces().stream().filter(piece -> !piece.inCastle()).count();
-            boolean isCurrent = i == currentPlayerId;
-            Theme.setText(playerNames[i], Bidi.isolate(p.name()), isCurrent ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, 14.5f);
-            playerNames[i].setForeground(isCurrent ? Theme.TEXT : Theme.MUTED);
-            playerNames[i].setToolTipText(p.name() + " (" + p.color().label() + ")" + (isCurrent ? ", current player" : ""));
-            playerStats[i].setText(out + " of 4 out");
-            playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
-        }
+        turnNote.setText(switch (snapshot.phase()) {
+            case READY_TO_ROLL -> color.label() + "'s turn · roll the die";
+            case AWAITING_SELECTION -> "Choose a highlighted piece";
+            case FINISHED -> "Match complete";
+        });
 
         int value = snapshot.lastRoll();
         die.setText(value == 0 ? "–" : Integer.toString(value));
@@ -158,7 +172,7 @@ public final class GamePanel extends JPanel {
         last.setFont(Fonts.forText(last.getText(), Fonts.Weight.REGULAR, 13f));
 
         roll.setEnabled(ready);
-        roll.setText(ready ? "Roll die" : "Choose a piece first");
+        roll.setText(ready ? "Roll die" : snapshot.finished() ? "Match complete" : "Choose a piece first");
         roll.setDisplayedMnemonicIndex(ready ? 0 : -1);   // underline R only while Alt+R can roll
         for (int i = 0; i < pieces.length; i++) {
             pieces[i].setEnabled(snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
@@ -169,6 +183,43 @@ public final class GamePanel extends JPanel {
         ((AbstractDocument) status.getDocument()).putProperty(TextAttribute.RUN_DIRECTION, TextAttribute.RUN_DIRECTION_LTR);
         updateClock(snapshot.elapsedSeconds());
         board.display(snapshot);
+        publisher.notifyObservers(snapshot);
+    }
+
+    public void displayBoostResult(String result) {
+        boostDie.setText(result);
+    }
+
+    public void clearBoostResult() {
+        boostDie.setText("-");
+    }
+
+    private void updateRanking(GameSnapshot snapshot) {
+        StringBuilder result = new StringBuilder();
+        int position = 1;
+        for (int id : snapshot.ranking()) {
+            result.append(position++).append(". ")
+                  .append(Bidi.isolate(snapshot.players().get(id).name())).append('\n');
+        }
+        rankingArea.setText(result.isEmpty() ? "No ranked players yet" : result.toString());
+        rankingArea.setCaretPosition(0);
+    }
+
+    private void updatePlayerProgress(GameSnapshot snapshot) {
+        for (int i = 0; i < 4; i++) {
+            boolean shown = i < snapshot.players().size();
+            playerRows[i].setVisible(shown);
+            if (!shown) continue;
+            GameSnapshot.PlayerView p = snapshot.players().get(i);
+            int finishPosition = snapshot.board().finishProgress(p.color());
+            long finished = p.pieces().stream().filter(piece -> piece.progress() == finishPosition).count();
+            boolean isCurrent = i == currentPlayerId;
+            Theme.setText(playerNames[i], Bidi.isolate(p.name()), isCurrent ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, 14.5f);
+            playerNames[i].setForeground(isCurrent ? Theme.TEXT : Theme.MUTED);
+            playerNames[i].setToolTipText(p.name() + " (" + p.color().label() + ")" + (isCurrent ? ", current player" : ""));
+            playerStats[i].setText(finished + " of 4 finished");
+            playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
+        }
     }
 
     public void updateClock(long seconds) { clock.setText(GameClock.format(seconds)); }

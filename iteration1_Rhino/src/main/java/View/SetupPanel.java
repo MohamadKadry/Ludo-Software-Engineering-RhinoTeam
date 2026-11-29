@@ -131,25 +131,22 @@ public final class SetupPanel extends JPanel {
         col.add(Box.createVerticalStrut(18));
         String[][] info = {
             {"Easy", "Standard die · 52-square track"},
-            {"Medium", "Adds the Boost die and question squares"},
-            {"Hard", "Adds the UltraBoost die and larger tracks"}};
+            {"Medium", "Larger track with question squares"},
+            {"Hard", "Larger track with additional question and surprise squares"}};
         Difficulty[] values = {Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD};
         for (int k = 0; k < 3; k++) {
             Difficulty d = values[k];
-            boolean available = d == Difficulty.EASY;
             JButton tile = Theme.button("difficulty" + info[k][0], "", Theme.Kind.SECONDARY);
             tile.setLayout(new BorderLayout()); tile.setBorder(new EmptyBorder(10, 16, 10, 16));
             JPanel text = Theme.column();
             JPanel head = new JPanel(new BorderLayout()); head.setOpaque(false);
-            head.add(Theme.label(info[k][0], 17f, Fonts.Weight.SEMIBOLD, available ? Theme.TEXT : Theme.DISABLED), BorderLayout.WEST);
-            if (!available) head.add(Theme.label("Not available yet", 12f, Fonts.Weight.MEDIUM, Theme.FAINT), BorderLayout.EAST);
+            head.add(Theme.label(info[k][0], 17f, Fonts.Weight.SEMIBOLD, Theme.TEXT), BorderLayout.WEST);
             text.add(head);
             text.add(Box.createVerticalStrut(4));
-            text.add(Theme.label(info[k][1], 13.5f, Fonts.Weight.REGULAR, available ? Theme.MUTED : Theme.DISABLED));
+            text.add(Theme.label(info[k][1], 13.5f, Fonts.Weight.REGULAR, Theme.MUTED));
             tile.add(text, BorderLayout.CENTER);
-            tile.getAccessibleContext().setAccessibleName(info[k][0] + " difficulty" + (available ? "" : ", not available yet"));
-            tile.setEnabled(available);
-            tile.addActionListener(e -> { difficulty = d; refreshLevels(); });
+            tile.getAccessibleContext().setAccessibleName(info[k][0] + " difficulty");
+            tile.addActionListener(e -> { difficulty = d; refreshLevels(); clearError(); });
             Dimension size = new Dimension(Integer.MAX_VALUE, 72);
             tile.setMaximumSize(size); tile.setPreferredSize(new Dimension(300, 72));
             levels.add(tile);
