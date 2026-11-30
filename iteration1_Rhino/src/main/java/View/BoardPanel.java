@@ -50,7 +50,8 @@ public final class BoardPanel extends JPanel {
     public void display(GameSnapshot snapshot) { this.snapshot = snapshot; updatePulse(); repaint(); }
 
     private void updatePulse() {
-        boolean any = snapshot != null && !snapshot.availablePieces().isEmpty() && snapshot.phase() == TurnPhase.AWAITING_SELECTION;
+        boolean any = snapshot != null && (!snapshot.availablePieces().isEmpty() && snapshot.phase() == TurnPhase.AWAITING_SELECTION
+            || snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET);
         if (any && isShowing()) { if (!pulse.isRunning()) pulse.start(); } else pulse.stop();
     }
 
@@ -242,7 +243,8 @@ public final class BoardPanel extends JPanel {
 
     private void drawPiece(Graphics2D g, GameSnapshot.PlayerView player, GameSnapshot.PieceView piece, double cx, double cy, double radius) {
         boolean movable = player.id() == snapshot.currentPlayer() && snapshot.phase() == TurnPhase.AWAITING_SELECTION
-            && snapshot.availablePieces().contains(piece.id());
+            && snapshot.availablePieces().contains(piece.id())
+            || snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET && snapshot.surpriseTargets().contains(new PieceRef(player.id(), piece.id()));
         PlayerColor color = player.color();
         if (movable) {
             double wave = (Math.sin(phase * Math.PI * 2) + 1) / 2;   // 0..1
@@ -267,6 +269,6 @@ public final class BoardPanel extends JPanel {
         g.drawString(number, (float) (cx - fm.stringWidth(number) / 2.0), (float) ty);
         Shape hit = new Ellipse2D.Double(cx - radius * 1.3, cy - radius * 1.3, radius * 2.6, radius * 2.6);
         hits.add(new Hit(hit, player.id(), piece.id(),
-            player.name() + ", piece " + number + (movable ? " – can move" : "") + (piece.inCastle() ? " (in the castle)" : ""), movable));
+            player.name() + ", piece " + number + (!movable ? "" : snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET ? " – click to send it back" : " – can move") + (piece.inCastle() ? " (in the castle)" : ""), movable));
     }
 }

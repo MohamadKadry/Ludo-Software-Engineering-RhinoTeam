@@ -181,6 +181,7 @@ public final class GamePanel extends JPanel {
         turnNote.setText(switch (snapshot.phase()) {
             case READY_TO_ROLL -> color.label() + "'s turn · roll the die";
             case AWAITING_SELECTION -> "Choose a highlighted piece";
+            case AWAITING_SURPRISE_TARGET -> "Surprise · pick an opponent's piece";
             case FINISHED -> "Match complete";
         });
 
@@ -193,7 +194,8 @@ public final class GamePanel extends JPanel {
         last.setFont(Fonts.forText(last.getText(), Fonts.Weight.REGULAR, 13f));
 
         roll.setEnabled(ready);
-        roll.setText(ready ? "Roll die" : snapshot.finished() ? "Match complete" : "Choose a piece first");
+        roll.setText(ready ? (snapshot.bonusRollNext() ? "Roll UltraBoost turn" : "Roll die") : snapshot.finished() ? "Match complete"
+            : snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET ? "Pick an opponent's piece" : "Choose a piece first");
         roll.setDisplayedMnemonicIndex(ready ? 0 : -1);   // underline R only while Alt+R can roll
         for (int i = 0; i < pieces.length; i++) {
             pieces[i].setEnabled(snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
@@ -258,7 +260,7 @@ public final class GamePanel extends JPanel {
             Theme.setText(playerNames[i], Bidi.isolate(p.name()), isCurrent ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, 14.5f);
             playerNames[i].setForeground(isCurrent ? Theme.TEXT : Theme.MUTED);
             playerNames[i].setToolTipText(p.name() + " (" + p.color().label() + ")" + (isCurrent ? ", current player" : ""));
-            playerStats[i].setText(finished + " of 4 finished");
+            playerStats[i].setText(finished + " of 4 finished" + (snapshot.losesNextTurn().contains(i) ? " · skips next turn" : ""));
             playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
         }
     }

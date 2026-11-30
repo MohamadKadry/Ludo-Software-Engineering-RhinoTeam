@@ -37,7 +37,8 @@ public void newGame() {
         try {
             GameState state = GameFactory.create(players, difficulty, new Random());
             DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
-            turns = new TurnManager(state, strategy, new MovementService(), new GameClock());
+            DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
+            turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()), new MovementService(), new GameClock());
             window.showGame(turns.snapshot());
             
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
