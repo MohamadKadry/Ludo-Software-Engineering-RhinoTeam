@@ -70,7 +70,9 @@ class MessageAreaTest {
         FontRenderContext frc = new FontRenderContext(null, true, true);
         String[] messages = {
             HE + " rolled a third consecutive 6. This roll is cancelled; earlier moves stay. " + AR + " can roll now.",
-            AR + " rolled 3: no move is supported by this release. " + HE + " can roll now.",
+            AR + " rolled 3: no piece can move. " + HE + " can roll now.",
+            HE + " rolled 6 and UltraBoost 6 (6 x 5 = 30). Choose a highlighted piece or its button.",
+            AR + " rolled 5 and UltraBoost 4 (5 x 3 = 15): no piece can move. " + HE + " can roll now.",
             MIXED };
         for (String m : messages) {
             area.setText(m);

@@ -15,6 +15,10 @@ public final class GamePanel extends JPanel {
     private final GameStatePublisher publisher = new GameStatePublisher();
     private final JLabel level = Theme.label("EASY", 12.5f, Fonts.Weight.SEMIBOLD, Theme.FOCUS);
     private final JLabel boostDie = Theme.label("-", 18f, Fonts.Weight.BOLD, Theme.TEXT);
+    private final JLabel boostCaption = Theme.label("Boost die", 12f, Fonts.Weight.REGULAR, Theme.MUTED);
+    private final JLabel boostSum = Theme.label("Not rolled yet", 15f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
+    private final DiceView boostView = new DiceView(DiceView.Kind.BOOST), ultraView = new DiceView(DiceView.Kind.ULTRABOOST);
+    private final JPanel boostRow = new JPanel(new BorderLayout(12, 0));
     private final JTextArea rankingArea = new Theme.MessageArea(2, 20, Fonts.Weight.REGULAR, 13f);
     private final JLabel clock = Theme.label("00:00:00", 20f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
     private final JLabel current = Theme.label(" ", 22f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
@@ -76,13 +80,29 @@ public final class GamePanel extends JPanel {
         die.setName("dieResult"); die.getAccessibleContext().setAccessibleName("Die result");
         dieText.add(Box.createVerticalStrut(6)); dieText.add(die); dieText.add(last);
         diceRow.add(dieText, BorderLayout.CENTER);
-        JPanel boostBox = Theme.column();
-        boostDie.setName("boostDieResult");
-        boostBox.add(Theme.label("Boost die", 12f, Fonts.Weight.REGULAR, Theme.MUTED));
-        boostBox.add(boostDie);
-        diceRow.add(boostBox, BorderLayout.EAST);
         diceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         turnBox.add(diceRow);
+
+        // Boost / UltraBoost die (Medium and Hard only): the multiplier and the multiplied result.
+        boostRow.setOpaque(false); boostRow.setName("boostRow");
+        boostRow.setToolTipText("Pieces on the shared route move by the multiplied result. "
+            + "Leaving the castle and moving in the home path use the step die only.");
+        JPanel boostDice = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)); boostDice.setOpaque(false);
+        for (DiceView view : new DiceView[]{boostView, ultraView}) {
+            view.setPreferredSize(new Dimension(46, 46)); boostDice.add(view);
+        }
+        boostView.setName("boostDie"); ultraView.setName("ultraBoostDie");
+        boostRow.add(boostDice, BorderLayout.WEST);
+        JPanel boostText = Theme.column();
+        boostSum.setName("boostTotal"); boostSum.getAccessibleContext().setAccessibleName("Boosted move");
+        boostText.add(boostCaption); boostText.add(boostSum);
+        boostRow.add(boostText, BorderLayout.CENTER);
+        boostDie.setName("boostDieResult"); boostDie.getAccessibleContext().setAccessibleName("Boost multiplier");
+        boostRow.add(boostDie, BorderLayout.EAST);
+        boostRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        boostRow.setVisible(false);
+        turnBox.add(Box.createVerticalStrut(8));
+        turnBox.add(boostRow);
         turnBox.add(Box.createVerticalStrut(12));
 
         roll.setMnemonic('R');
@@ -102,7 +122,7 @@ public final class GamePanel extends JPanel {
         pieceGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42)); pieceGrid.setPreferredSize(new Dimension(280, 42));
         turnBox.add(pieceGrid);
         turn.add(turnBox);
-        turn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 290));
+        turn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
         rail.add(turn);
         rail.add(Box.createVerticalStrut(10));
 
@@ -167,6 +187,7 @@ public final class GamePanel extends JPanel {
         int value = snapshot.lastRoll();
         die.setText(value == 0 ? "–" : Integer.toString(value));
         if (value >= 1 && value <= 6 && rollRequested) dieView.rollTo(value); else dieView.setValue(value >= 0 && value <= 6 ? value : 0);
+        showBoost(snapshot);
         rollRequested = false;
         last.setText(snapshot.lastRollPlayer() < 0 ? "No roll yet" : "Rolled by " + Bidi.isolate(snapshot.players().get(snapshot.lastRollPlayer()).name()));
         last.setFont(Fonts.forText(last.getText(), Fonts.Weight.REGULAR, 13f));
@@ -184,6 +205,26 @@ public final class GamePanel extends JPanel {
         updateClock(snapshot.elapsedSeconds());
         board.display(snapshot);
         publisher.notifyObservers(snapshot);
+    }
+
+    /** Shows the Boost / UltraBoost die and "step x multiplier = steps"; hidden on Easy. */
+    private void showBoost(GameSnapshot snapshot) {
+        DiceKind kind = snapshot.diceKind();
+        boostRow.setVisible(kind.hasBoost());
+        if (!kind.hasBoost()) return;
+        boolean ultra = kind == DiceKind.ULTRABOOST;
+        DiceView view = ultra ? ultraView : boostView;
+        boostView.setVisible(!ultra); ultraView.setVisible(ultra);
+        boostCaption.setText(kind + " die");
+        DiceRoll roll = snapshot.lastDice();
+        if (roll == null || roll.kind() != kind) {
+            view.setValue(0); clearBoostResult(); boostSum.setText("Not rolled yet");
+            return;
+        }
+        if (rollRequested) view.rollTo(roll.boostFace()); else view.setValue(roll.boostFace());
+        displayBoostResult("\u00d7" + roll.multiplier());
+        boostSum.setText(roll.step() + " \u00d7 " + roll.multiplier() + " = " + roll.boosted()
+            + (roll.boosted() == 1 ? " step" : " steps"));
     }
 
     public void displayBoostResult(String result) {

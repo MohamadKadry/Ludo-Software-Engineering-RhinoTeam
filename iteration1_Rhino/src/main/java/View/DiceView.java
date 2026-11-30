@@ -18,7 +18,7 @@ import java.awt.geom.RoundRectangle2D;
  * {@link #setAnimated} on the Swing event dispatch thread (EDT). The animation uses a
  * {@link javax.swing.Timer}, which also runs on the EDT, so no other synchronization is needed.
  *
- * <p>UI-only utility; not used by any screen yet.
+ * <p>Used by GamePanel for the step die and the Boost / UltraBoost die.
  */
 public final class DiceView extends JComponent {
     private static final long serialVersionUID = 1L;

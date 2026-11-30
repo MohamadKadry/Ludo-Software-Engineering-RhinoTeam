@@ -3,14 +3,21 @@ package Controller;
 import Model.*;
 import View.*;
 import java.util.*;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 public final class GameController implements GameActions {
     private final MainWindow window;
     private final Supplier<Die> dice;
+    private final IntFunction<Die> boostDice;
     private TurnManager turns;
     public GameController() { this(RandomDie::new); }
-    public GameController(Supplier<Die> dice) { this.dice = Objects.requireNonNull(dice); window = new MainWindow(this); }
+    public GameController(Supplier<Die> dice) { this(dice, RandomDie::new); }
+    /** {@code dice} makes the step die; {@code boostDice} makes a fair Boost/UltraBoost die with the given faces. */
+    public GameController(Supplier<Die> dice, IntFunction<Die> boostDice) {
+        this.dice = Objects.requireNonNull(dice); this.boostDice = Objects.requireNonNull(boostDice);
+        window = new MainWindow(this);
+    }
     public MainWindow window() { return window; }
     public void show() { window.setVisible(true); }
 @Override
@@ -29,7 +36,8 @@ public void newGame() {
     @Override public void startGame(List<PlayerSpec> players, Difficulty difficulty) {
         try {
             GameState state = GameFactory.create(players, difficulty, new Random());
-            turns = new TurnManager(state, dice.get(), new MovementService(), new GameClock());
+            DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
+            turns = new TurnManager(state, strategy, new MovementService(), new GameClock());
             window.showGame(turns.snapshot());
             
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
