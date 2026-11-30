@@ -12,15 +12,19 @@ import java.awt.geom.RoundRectangle2D;
 
 /**
  * Rhino Ludo design system for Swing: colours, type, buttons, cards and fields.
- * One dark "table" with a light board; the four player colours are the only saturated colours.
- * See the approved visual direction (design canvas "Rhino Ludo – Visual Direction").
+ * "Felt Table": every screen sits on the same green felt, with brass trim, wooden frames and cream
+ * text; the four player colours are the only saturated colours.
  */
 final class Theme {
     // Table and surfaces
-    static final Color TABLE = new Color(0x121826), PANEL = new Color(0x1B2335), RAISED = new Color(0x242E44);
-    static final Color LINE = new Color(0x33405C), LINE_SOFT = new Color(0x263049), OUTLINE = new Color(0x4A5878);
-    static final Color TEXT = new Color(0xF2F4F8), MUTED = new Color(0xA9B3C7), FAINT = new Color(0x7D89A3), DISABLED = new Color(0x5B6782);
-    static final Color FOCUS = new Color(0x7AA7F2), ERROR = new Color(0xF28376), ERROR_LINE = new Color(0xE5534B);
+    static final Color TABLE = new Color(0x0E2A1F), PANEL = new Color(0x163A2B), RAISED = new Color(0x1F4A37);
+    static final Color LINE = new Color(0x4B6A4C), LINE_SOFT = new Color(0x2A4E3B), OUTLINE = new Color(0x8A7440);
+    static final Color TEXT = new Color(0xF6F0DC), MUTED = new Color(0xCDBF98), FAINT = new Color(0x9C987A), DISABLED = new Color(0x6E7A66);
+    static final Color FOCUS = new Color(0xF0D48C), ERROR = new Color(0xFFB4A9), ERROR_LINE = new Color(0xFF8A7E);
+    // Felt, wood and brass
+    static final Color FELT_CENTRE = new Color(0x1B5A40), FELT_MID = new Color(0x0F3324), FELT_EDGE = new Color(0x0B1712);
+    static final Color BRASS = new Color(0xB08D3C), BRASS_LIGHT = new Color(0xE2C27A), BRASS_TOP = new Color(0xF0D48C), BRASS_LOW = new Color(0xC9A24A);
+    static final Color ON_BRASS = new Color(0x2A1C0C);
     // Board
     static final Color PAPER = new Color(0xFAF8F3), BOARD_LINE = new Color(0xD9D4C7), BOARD_INK = new Color(0x2A2F3A);
     // Kept for compatibility with earlier code: INK = main text, BACKGROUND = table.
@@ -29,6 +33,25 @@ final class Theme {
     static final int RADIUS_CONTROL = 8, RADIUS_PANEL = 12;
 
     private Theme() { }
+
+    /** The shared table: green felt lit from the centre, with a faint nap. Used behind every screen. */
+    static void paintFelt(Graphics graphics, int w, int h) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.5f, h * 0.46f), Math.max(1, Math.max(w, h) * 0.75f),
+            new float[]{0f, 0.38f, 0.75f}, new Color[]{FELT_CENTRE, FELT_MID, FELT_EDGE}));
+        g.fillRect(0, 0, w, h);
+        g.setColor(new Color(255, 255, 255, 4));
+        for (int x = -h; x < w; x += 6) g.drawLine(x, h, x + h / 2, 0);
+        g.dispose();
+    }
+
+    /** A panel that paints the felt table behind its children. */
+    static JPanel feltPanel(LayoutManager layout) {
+        return new JPanel(layout) {
+            private static final long serialVersionUID = 1L;
+            @Override protected void paintComponent(Graphics g) { paintFelt(g, getWidth(), getHeight()); }
+        };
+    }
 
     // ---- player colours ------------------------------------------------------------------
 
@@ -202,22 +225,27 @@ final class Theme {
             Object selected = b.getClientProperty("rhino.selected");
             switch (kind) {
                 case PRIMARY -> {
-                    fill = !enabled ? RAISED : down ? new Color(0xD5DAE4) : over ? Color.WHITE : TEXT;
-                    fg = enabled ? TABLE : FAINT;
+                    fill = !enabled ? RAISED : down ? BRASS_LOW : over ? new Color(0xF7DF9E) : BRASS_TOP;
+                    fg = enabled ? ON_BRASS : FAINT;
                 }
                 case SECONDARY -> {
-                    fill = !enabled ? PANEL : down ? new Color(0x2E3954) : over ? RAISED : PANEL;
+                    fill = !enabled ? PANEL : down ? new Color(0x245640) : over ? RAISED : PANEL;
                     border = enabled ? LINE : LINE_SOFT;
                     fg = enabled ? TEXT : DISABLED;
                 }
                 default -> {
-                    fill = !enabled ? null : down ? RAISED : over ? new Color(0x1E2739) : null;
+                    fill = !enabled ? null : down ? RAISED : over ? new Color(255, 255, 255, 16) : null;
                     border = enabled ? OUTLINE : LINE_SOFT;
                     fg = enabled ? TEXT : DISABLED;
                 }
             }
-            if (Boolean.TRUE.equals(selected) && enabled) { fill = RAISED; border = TEXT; }
+            if (Boolean.TRUE.equals(selected) && enabled) { fill = RAISED; border = BRASS_LIGHT; }
             RoundRectangle2D shape = new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, RADIUS_CONTROL * 2, RADIUS_CONTROL * 2);
+            if (kind == Kind.PRIMARY && enabled) {   // brass: lit from the top
+                g.setPaint(new GradientPaint(0, 0, fill, 0, h, down ? new Color(0xA8842F) : BRASS_LOW));
+                g.fill(shape);
+                fill = null;
+            }
             if (fill != null) { g.setColor(fill); g.fill(shape); }
             if (border != null) {
                 g.setColor(border);

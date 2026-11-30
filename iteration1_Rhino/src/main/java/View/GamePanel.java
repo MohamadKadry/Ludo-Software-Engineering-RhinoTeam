@@ -134,7 +134,7 @@ public final class GamePanel extends JPanel {
         rankingArea.setName("playerRanking");
         rankingArea.getAccessibleContext().setAccessibleName("Player ranking");
         JScrollPane ranks = new JScrollPane(rankingArea);
-        ranks.setBorder(null);
+        ranks.setBorder(null); ranks.setOpaque(false); ranks.getViewport().setOpaque(false); rankingArea.setForeground(Theme.MUTED);
         ranks.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
         rail.add(Theme.label("Player ranking", 13f, Fonts.Weight.SEMIBOLD, Theme.TEXT));
         rail.add(ranks);
