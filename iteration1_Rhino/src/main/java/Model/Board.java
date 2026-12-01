@@ -16,7 +16,7 @@ public final class Board {
     }
     private static Map<PlayerColor,List<Square>> easyPaths(List<Square> route) {
         var result=new EnumMap<PlayerColor,List<Square>>(PlayerColor.class);
-        for(var c:PlayerColor.values()) { var p=new ArrayList<Square>(); for(int i=0;i<route.size();i++) p.add(route.get((c.startIndex()+i)%route.size())); result.put(c,p); } return result;
+        for(var c:PlayerColor.values()) { var p=new ArrayList<Square>(); for(int i=0;i<route.size()-1;i++) p.add(route.get((c.startIndex()+i)%route.size())); /* start ... own arrow: 51 squares */ result.put(c,p); } return result;
     }
     public List<Square> route(){return route;}
     public int routeLength(){return route.size();}

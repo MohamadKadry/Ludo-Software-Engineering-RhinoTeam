@@ -62,14 +62,15 @@ class ModelTest {
             assertEquals(6, b.homePath(color).size());
             assertEquals(SquareType.START, b.atProgress(color, 0).type());
             assertEquals(color, b.atProgress(color, 0).color());
-            assertEquals(SquareType.ARROW, b.atProgress(color, 51).type());
-            assertEquals(color, b.atProgress(color, 51).color());
+            assertEquals(SquareType.ARROW, b.atProgress(color, b.sharedLength(color) - 1).type());
+            assertEquals(color, b.atProgress(color, b.sharedLength(color) - 1).color());
             for (Square q : b.homePath(color)) { assertTrue(cells.add(q.cell())); assertEquals(SquareType.HOME, q.type()); assertEquals(color, q.color()); }
         }
-        assertEquals(new Cell(0, 6), b.atProgress(PlayerColor.GREEN, 0).cell());
-        assertEquals(new Cell(8, 0), b.atProgress(PlayerColor.YELLOW, 0).cell());
-        assertEquals(new Cell(14, 8), b.atProgress(PlayerColor.BLUE, 0).cell());
-        assertEquals(new Cell(6, 14), b.atProgress(PlayerColor.RED, 0).cell());
+        // Start squares (#) as in the V2 Easy picture: one square in from the edge.
+        assertEquals(new Cell(1, 6), b.atProgress(PlayerColor.GREEN, 0).cell());
+        assertEquals(new Cell(8, 1), b.atProgress(PlayerColor.YELLOW, 0).cell());
+        assertEquals(new Cell(13, 8), b.atProgress(PlayerColor.BLUE, 0).cell());
+        assertEquals(new Cell(6, 13), b.atProgress(PlayerColor.RED, 0).cell());
     }
     @Test void randomProtectionCountsAndFixedSquaresHoldAcrossSeeds() {
         Set<List<Cell>> arrangements = new HashSet<>();
@@ -117,13 +118,15 @@ class ModelTest {
         assertFalse(moves.move(s, 0, 4, 6).accepted()); assertEquals(before, positions(s));
     }
     @Test void followsOwnHomePathAndFinishesOnlyOnAnExactRoll() {
-        GameState s = state(2); MovementService moves = new MovementService(); s.currentPlayer().pieces().get(0).setProgress(50);
+        GameState s = state(2); MovementService moves = new MovementService();
+        int home = s.board().sharedLength(s.currentPlayer().color());   // first home-path square
+        s.currentPlayer().pieces().get(0).setProgress(home - 2);
         Piece piece = s.currentPlayer().pieces().get(0);
         assertTrue(moves.move(s, 0, 0, 2).accepted());
-        assertEquals(52, piece.progress());
+        assertEquals(home, piece.progress());
         assertEquals(s.board().homePath(s.currentPlayer().color()).get(0), s.board().pieceSquare(s.currentPlayer().color(), piece.progress()));
         assertFalse(moves.move(s, 0, 0, 6).accepted());
-        assertEquals(52, piece.progress());
+        assertEquals(home, piece.progress());
         assertTrue(moves.move(s, 0, 0, 5).accepted());
         assertEquals(s.board().finishProgress(s.currentPlayer().color()), piece.progress());
         assertFalse(moves.move(s, 0, 0, 1).accepted());
@@ -141,8 +144,9 @@ class ModelTest {
     @Test void capturesOnlyOnLandingAndComparesPhysicalSquaresAcrossColors() {
         GameState s = state(2);
         Player mover = s.players().get(0), rival = s.players().get(1);
-        int arrow = rival.color().arrowIndex();
-        int rivalProgress = Math.floorMod(arrow - rival.color().startIndex(), s.board().route().size());
+        int arrowRoute = rival.color().arrowIndex();   // route index of the rival's arrow square
+        int rivalProgress = Math.floorMod(arrowRoute - rival.color().startIndex(), s.board().route().size());
+        int arrow = Math.floorMod(arrowRoute - mover.color().startIndex(), s.board().route().size());   // same square, mover's progress
         mover.pieces().get(0).setProgress(arrow - 1);
         rival.pieces().get(0).setProgress(rivalProgress);
         MovementService moves = new MovementService();
