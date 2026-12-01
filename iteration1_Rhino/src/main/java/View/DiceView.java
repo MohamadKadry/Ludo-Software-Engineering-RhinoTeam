@@ -32,7 +32,7 @@ public final class DiceView extends JComponent {
     }
 
     static final Color BODY = new Color(0xFAF8F3), EDGE = new Color(0xC9C2B2), PIP = new Color(0x1D2433);
-    static final Color ACCEL_BODY = new Color(0x242E44), TEXT = new Color(0xF2F4F8);
+    static final Color ACCEL_BODY = new Color(0x1F4A37), TEXT = new Color(0xF2F4F8);
     static final Color BOOST_ACCENT = new Color(0x7AA7F2), ULTRA_ACCENT = new Color(0xF2C451);
     static final int ANIMATION_MS = 520, FRAME_MS = 30;
     /** Pip radius as a fraction of the die face (about 6.6 px on a 72 px die). */

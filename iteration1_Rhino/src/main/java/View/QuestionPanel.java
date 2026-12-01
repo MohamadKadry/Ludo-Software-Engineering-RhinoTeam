@@ -24,7 +24,7 @@ public final class QuestionPanel extends JPanel {
 
         super(new BorderLayout(8, 10));
 
-        setBackground(Color.WHITE);
+        setOpaque(false);
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
         JLabel title = Theme.label(
@@ -36,6 +36,10 @@ public final class QuestionPanel extends JPanel {
         questionText.setRows(3);
         questionText.setColumns(22);
         questionText.setOpaque(false);
+        questionText.setForeground(Theme.TEXT);
+        questionText.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 16f));
+        title.setForeground(Theme.BRASS_LIGHT);
+        feedback.setForeground(Theme.MUTED);
 
         JPanel header = Theme.column();
         header.add(title);
