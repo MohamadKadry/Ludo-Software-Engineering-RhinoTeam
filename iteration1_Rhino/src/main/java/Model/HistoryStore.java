@@ -2,7 +2,6 @@ package Model;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.LocalDateTime;
@@ -49,23 +48,7 @@ public final class HistoryStore {
     public static HistoryStore atDefaultLocation() {
         String override = System.getProperty(LOCATION_PROPERTY);
         if (override != null && !override.isBlank()) return at(Paths.get(override));
-        Path base = Paths.get("").toAbsolutePath();
-        try {
-            Path code = Paths.get(HistoryStore.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            if (Files.isRegularFile(code)) base = code.getParent();   // running from the JAR
-        } catch (URISyntaxException | RuntimeException ignored) { /* keep the working folder */ }
-        Path folder = base.resolve("data");
-        if (writable(folder)) return at(folder.resolve("history.csv"));
-        return at(Paths.get(System.getProperty("user.home"), "RhinoLudo", "history.csv"));
-    }
-
-    /** Whether games can be saved in the folder; checked without creating anything. */
-    private static boolean writable(Path folder) {
-        try {
-            if (Files.isDirectory(folder)) return Files.isWritable(folder);
-            Path parent = folder.getParent();
-            return parent != null && Files.isDirectory(parent) && Files.isWritable(parent);
-        } catch (SecurityException e) { return false; }
+        return at(DataFolder.file("history.csv"));
     }
 
     /** Where the history is kept, or empty for an in-memory store. */

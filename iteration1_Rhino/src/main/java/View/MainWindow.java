@@ -15,6 +15,9 @@ public final class MainWindow extends JFrame {
     private final SetupPanel setup;
     private final GamePanel game;
     private final HistoryPanel history;
+    private final AdminPanel admin;
+    private JDialog adminLogin;
+    private JLabel adminLoginError;
     private final GameActions actions;
 private boolean endDialogShown = false;
     private final QuestionPanel questionPanel = new QuestionPanel();
@@ -31,7 +34,8 @@ private String activeQuestionId;
         setup = new SetupPanel(actions); game = new GamePanel(actions);
         game.setOpaque(false);   // the felt table shows through every screen
         history = new HistoryPanel(actions);
-        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history");
+        admin = new AdminPanel(actions);
+        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history"); content.add(admin, "admin");
         timer = new Timer(1000, e -> actions.refreshClock());
         Rectangle usable = usableArea(getGraphicsConfiguration());
         Rectangle place = placement(usable, PREFERRED_SIZE, MINIMUM_SIZE);
@@ -90,8 +94,10 @@ private String activeQuestionId;
         JButton history = menuButton("history", "Game history", Theme.Kind.SECONDARY, "→");
         history.setMnemonic('H');
         history.addActionListener(e -> actions.history());
-        JButton questions = menuButton("questionManagement", "Question management", Theme.Kind.SECONDARY, "Soon");
-        questions.setEnabled(false); questions.setToolTipText("Question management is not available yet.");
+        JButton questions = menuButton("questionManagement", "Question management", Theme.Kind.SECONDARY, "Admin");
+        questions.setMnemonic('Q');
+        questions.setToolTipText("For admins: add, edit and delete questions. Needs the admin password.");
+        questions.addActionListener(e -> actions.questionManagement());
         for (JButton b : new JButton[]{start, history, questions}) { text.add(b); text.add(Box.createVerticalStrut(10)); }
         text.add(Box.createVerticalStrut(14));
         text.add(Theme.label("Software Engineering and QA  ·  University of Haifa  ·  Team Rhino", 12.5f, Fonts.Weight.REGULAR, Theme.FAINT));
@@ -328,6 +334,118 @@ private void showMatchComplete(GameSnapshot snapshot) {
     }
 }
 
+    /** A wrapped paragraph for dialogs. */
+    public static JComponent text(String text) { return text(text, Theme.MUTED); }
+
+    /** The main window that holds a component. */
+    static MainWindow of(Component c) { return (MainWindow) SwingUtilities.getWindowAncestor(c); }
+
+    // ------------------------------------------------------------------ question management
+
+    /** Asks for the admin password, or (first use) asks the admin to choose one. Stays open until done or cancelled. */
+    public void showAdminLogin(boolean firstUse) {
+        if (adminLogin != null) adminLogin.dispose();
+        JDialog dialog = new JDialog(this, firstUse ? "Create the admin password" : "Admin login", true);
+        dialog.setName("adminLoginDialog");
+        JPanel root = Theme.feltPanel(new BorderLayout(0, 16));
+        root.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BRASS, 1), new EmptyBorder(24, 28, 22, 28)));
+        JPanel top = Theme.column();
+        top.add(Theme.label(firstUse ? "Create the admin password" : "Admin login", 22f, Fonts.Weight.BOLD, Theme.TEXT));
+        top.add(Box.createVerticalStrut(8));
+        top.add(text(firstUse
+            ? "Question management shows every answer, so it is for admins only. Choose a password with at least "
+                + Model.AdminAuth.MIN_LENGTH + " characters, a letter and a digit. Only a protected hash of it is saved."
+            : "Question management shows every answer, so it is for admins only."));
+        top.add(Box.createVerticalStrut(16));
+        JPasswordField password = passwordField("adminPassword", "Admin password");
+        JPasswordField repeat = passwordField("adminPasswordRepeat", "Repeat the password");
+        top.add(fieldRow(firstUse ? "NEW PASSWORD" : "PASSWORD", password));
+        if (firstUse) { top.add(Box.createVerticalStrut(10)); top.add(fieldRow("REPEAT IT", repeat)); }
+        top.add(Box.createVerticalStrut(10));
+        adminLoginError = Theme.label(" ", 13.5f, Fonts.Weight.MEDIUM, Theme.ERROR);
+        adminLoginError.setName("adminLoginError");
+        top.add(adminLoginError);
+        root.add(top, BorderLayout.CENTER);
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0)); buttons.setOpaque(false);
+        JButton cancel = Theme.button("adminCancel", "Cancel", Theme.Kind.GHOST);
+        JButton go = Theme.button("adminLogin", firstUse ? "Create and log in" : "Log in", Theme.Kind.PRIMARY);
+        for (JButton b : new JButton[]{cancel, go}) b.setPreferredSize(new Dimension(Math.max(130, b.getPreferredSize().width + 8), 44));
+        cancel.addActionListener(e -> dialog.dispose());
+        go.addActionListener(e -> {
+            adminLoginError.setText(" ");
+            dialog.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            try {
+                if (firstUse) actions.adminSetUp(password.getPassword(), repeat.getPassword());
+                else actions.adminLogin(password.getPassword());
+            } finally {
+                dialog.setCursor(Cursor.getDefaultCursor());
+                password.setText(""); repeat.setText("");
+                if (dialog.isDisplayable()) password.requestFocusInWindow();
+            }
+        });
+        buttons.add(cancel); buttons.add(go);
+        root.add(buttons, BorderLayout.SOUTH);
+        dialog.getRootPane().setDefaultButton(go);
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.setContentPane(root);
+        dialog.pack();
+        dialog.setSize(Math.max(460, dialog.getWidth()), dialog.getHeight());
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(this);
+        adminLogin = dialog;
+        dialog.setVisible(true);
+        adminLogin = null;
+    }
+
+    public void adminLoginError(String message) { if (adminLoginError != null) adminLoginError.setText(message == null ? " " : message); }
+    public void closeAdminLogin() { if (adminLogin != null) adminLogin.dispose(); }
+
+    /** Question management with the given questions; {@code damaged} when the question file cannot be used. */
+    public void showAdmin(java.util.List<Model.Question> questions, String file, String message, boolean error, boolean damaged) {
+        timer.stop(); admin.show(questions, file, message, error, damaged); cards.show(content, "admin");
+    }
+    public void selectQuestion(String id) { admin.select(id); }
+    public void adminMessage(String message, boolean error) { admin.message(message, error); }
+    AdminPanel adminPanel() { return admin; }
+
+    private static JPasswordField passwordField(String name, String accessible) {
+        JPasswordField f = new JPasswordField(18) {
+            private static final long serialVersionUID = 1L;
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Theme.TABLE);
+                g.fill(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 16, 16));
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        f.setName(name);
+        f.getAccessibleContext().setAccessibleName(accessible);
+        f.setOpaque(false);
+        f.setBorder(new Theme.FieldBorder());
+        f.setForeground(Theme.TEXT); f.setCaretColor(Theme.TEXT);
+        f.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 16f));
+        f.setPreferredSize(new Dimension(380, 44));
+        f.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent e) { f.repaint(); }
+            @Override public void focusLost(java.awt.event.FocusEvent e) { f.repaint(); }
+        });
+        f.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        return f;
+    }
+
+    private static JComponent fieldRow(String caption, JComponent field) {
+        JPanel row = new JPanel(new BorderLayout(0, 4)); row.setOpaque(false);
+        JLabel l = Theme.label(caption, 11f, Fonts.Weight.SEMIBOLD, Theme.BRASS_LIGHT);
+        l.setLabelFor(field);
+        row.add(l, BorderLayout.NORTH); row.add(field, BorderLayout.CENTER);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        return row;
+    }
+
     private static JLabel text(String text, Color color) {
         JLabel l = new JLabel("<html><div style='width:300px'>" + text + "</div></html>");
         l.setFont(Fonts.ui(Fonts.Weight.REGULAR, 15f)); l.setForeground(color);
@@ -338,7 +456,7 @@ private void showMatchComplete(GameSnapshot snapshot) {
      * A small modal dialog on the felt table: heading, body and buttons (the last one or {@code primary}
      * is brass). Returns the chosen button's index, or -1 when the window is closed or Esc is pressed.
      */
-    int choose(String title, String heading, JComponent body, String[] options, int primary) {
+    public int choose(String title, String heading, JComponent body, String[] options, int primary) {
         JDialog dialog = new JDialog(this, title, true);
         dialog.setName("dialog_" + title.replace(' ', '_'));
         JPanel root = Theme.feltPanel(new BorderLayout(0, 18));
