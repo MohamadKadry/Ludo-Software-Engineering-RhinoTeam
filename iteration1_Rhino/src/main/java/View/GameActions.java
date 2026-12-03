@@ -19,4 +19,7 @@ public interface GameActions {
     void refreshClock();
 
     void answerQuestion(String questionId, int answerIndex);
+
+    /** Opens the list of finished games. */
+    default void history() { }
 }

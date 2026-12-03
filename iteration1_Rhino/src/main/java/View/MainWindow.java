@@ -14,6 +14,7 @@ public final class MainWindow extends JFrame {
     private final JPanel content = Theme.feltPanel(cards);
     private final SetupPanel setup;
     private final GamePanel game;
+    private final HistoryPanel history;
     private final GameActions actions;
 private boolean endDialogShown = false;
     private final QuestionPanel questionPanel = new QuestionPanel();
@@ -29,7 +30,8 @@ private String activeQuestionId;
         setContentPane(content);
         setup = new SetupPanel(actions); game = new GamePanel(actions);
         game.setOpaque(false);   // the felt table shows through every screen
-        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game");
+        history = new HistoryPanel(actions);
+        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history");
         timer = new Timer(1000, e -> actions.refreshClock());
         Rectangle usable = usableArea(getGraphicsConfiguration());
         Rectangle place = placement(usable, PREFERRED_SIZE, MINIMUM_SIZE);
@@ -85,8 +87,9 @@ private String activeQuestionId;
         JButton start = menuButton("newGame", "New game", Theme.Kind.PRIMARY, "→");
         start.setMnemonic('N');
         start.addActionListener(e -> actions.newGame());
-        JButton history = menuButton("history", "Game history", Theme.Kind.SECONDARY, "Soon");
-        history.setEnabled(false); history.setToolTipText("Game history is not available yet.");
+        JButton history = menuButton("history", "Game history", Theme.Kind.SECONDARY, "→");
+        history.setMnemonic('H');
+        history.addActionListener(e -> actions.history());
         JButton questions = menuButton("questionManagement", "Question management", Theme.Kind.SECONDARY, "Soon");
         questions.setEnabled(false); questions.setToolTipText("Question management is not available yet.");
         for (JButton b : new JButton[]{start, history, questions}) { text.add(b); text.add(Box.createVerticalStrut(10)); }
@@ -159,6 +162,11 @@ private String activeQuestionId;
     }
 
     public void showHome() { timer.stop(); cards.show(content, "home"); }
+    /** The history screen with the given games (newest first), the file they are kept in and any problem. */
+    public void showHistory(java.util.List<Model.GameRecord> games, String file, String problem) {
+        timer.stop(); history.show(games, file, problem); cards.show(content, "history");
+    }
+    HistoryPanel historyPanel() { return history; }
     public void showSetup() { timer.stop(); setup.clearError(); cards.show(content, "setup"); }
     public void showSetupError(String message) { setup.showError(message); }
 public void showGame(GameSnapshot snapshot) {
