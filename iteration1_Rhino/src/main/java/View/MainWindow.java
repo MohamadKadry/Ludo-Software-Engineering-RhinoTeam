@@ -200,79 +200,52 @@ public void display(GameSnapshot snapshot) {
         return choose("Start a new game", "Leave this game?", text("Set up a new game? The current game will be lost.", Theme.MUTED),
             new String[]{"Keep playing", "Leave game"}, 1) == 1;
     }
+    /**
+     * Asks the question for the square the piece landed on. The window stays until the player answers
+     * and presses Continue; the controller then applies the effect. Closing is only possible after answering.
+     */
     public void showQuestion(Question question, GameActions actions) {
+        if (question.id().equals(activeQuestionId) && questionDialog != null && questionDialog.isShowing()) return;
+        clearQuestion();
+        activeQuestionId = question.id();
+        JDialog dialog = new JDialog(this, "Question · " + question.difficulty(), true);
+        dialog.setName("questionDialog");
+        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        questionDialog = dialog;
 
-    if (question.id().equals(activeQuestionId)) {
-        return;
+        JPanel dialogContent = Theme.feltPanel(new BorderLayout(10, 10));
+        dialogContent.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BRASS, 1), new EmptyBorder(18, 20, 18, 20)));
+        int n = Math.abs(Model.QuestionEffect.steps(question.difficulty(), true));
+        JLabel level = Theme.label(question.difficulty().toString().toUpperCase(java.util.Locale.ROOT) + " QUESTION  ·  RIGHT +" + n
+            + "  ·  WRONG −" + n, 11.5f, Fonts.Weight.SEMIBOLD, Theme.BRASS_LIGHT);
+        level.setName("questionLevel");
+        dialogContent.add(level, BorderLayout.NORTH);
+
+        JButton continueButton = Theme.button("continueQuestion", "Continue", Theme.Kind.PRIMARY);
+        continueButton.setEnabled(false);
+        continueButton.setPreferredSize(new Dimension(160, 44));
+        continueButton.addActionListener(e -> { if (questionDialog == dialog) clearQuestion(); else dialog.dispose(); });
+        questionPanel.showQuestion(question.prompt(), question.options(), answerIndex -> {
+            continueButton.setEnabled(true);
+            dialog.getRootPane().setDefaultButton(continueButton);
+            actions.answerQuestion(question.id(), answerIndex);
+        });
+        dialogContent.add(questionPanel, BorderLayout.CENTER);
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0)); south.setOpaque(false);
+        south.add(continueButton);
+        dialogContent.add(south, BorderLayout.SOUTH);
+        dialog.setContentPane(dialogContent);
+        dialog.pack();
+        dialog.setSize(Math.max(540, dialog.getWidth()), Math.max(420, dialog.getHeight()));
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        if (questionDialog == dialog) clearQuestion();   // closed some other way: never leave a stale question behind
     }
 
-    clearQuestion();
-    activeQuestionId = question.id();
-
-    questionDialog = new JDialog(
-        this,
-        "Educational Question",
-        true
-    );
-
-    questionDialog.setDefaultCloseOperation(
-        WindowConstants.DO_NOTHING_ON_CLOSE
-    );
-
-    JPanel dialogContent = Theme.feltPanel(
-        new BorderLayout(10, 10)
-    );
-
-    dialogContent.setBorder(
-        new EmptyBorder(15, 15, 15, 15)
-    );
-
-    JButton continueButton = Theme.button(
-        "continueQuestion", "Continue", Theme.Kind.PRIMARY
-    );
-
-    continueButton.setEnabled(false);
-
-    JDialog dialog = questionDialog;
-
-    continueButton.addActionListener(e -> {
-        dialog.dispose();
-    });
-
-    questionPanel.showQuestion(
-        question.prompt(),
-        question.options(),
-        answerIndex -> {
-
-            continueButton.setEnabled(true);
-
-            actions.answerQuestion(
-                question.id(),
-                answerIndex
-            );
-        }
-    );
-
-    dialogContent.add(
-        questionPanel,
-        BorderLayout.CENTER
-    );
-
-    dialogContent.add(
-        continueButton,
-        BorderLayout.SOUTH
-    );
-
-    questionDialog.setContentPane(dialogContent);
-    questionDialog.pack();
-    questionDialog.setSize(
-        Math.max(500, questionDialog.getWidth()),
-        Math.max(380, questionDialog.getHeight())
-    );
-
-    questionDialog.setLocationRelativeTo(this);
-    questionDialog.setVisible(true);
-}
+    /** Shows the result of the answer inside the open question window. */
+    public void questionAnswered(boolean correct, int correctIndex, int chosen, String message) {
+        questionPanel.showResult(correct, correctIndex, chosen, message);
+    }
 
 public void clearQuestion() {
 

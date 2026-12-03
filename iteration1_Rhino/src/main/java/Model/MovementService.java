@@ -105,6 +105,38 @@ public final class MovementService {
         return from - to;
     }
 
+    /**
+     * Moves a piece forward along its own path by up to {@code steps} squares (a right answer to a
+     * question). It stops before an opponent's Double Block and never goes past its finish square; a
+     * landing captures a single unprotected opponent piece, as any landing does. Reaching the finish
+     * counts as finishing. Returns how many squares it actually moved.
+     */
+    public int moveForward(GameState state, int playerId, int pieceId, int steps) {
+        if (steps < 0) throw new IllegalArgumentException("Steps forward must not be negative.");
+        Player owner = state.players().get(playerId);
+        Piece piece = owner.pieces().get(pieceId);
+        if (piece.inCastle()) return 0;
+        int finish = state.board().finishProgress(owner.color());
+        int from = piece.progress(), to = from;
+        while (to < finish && to - from < steps && !opposingBlock(state, owner, to + 1)) to++;
+        if (to == from) return 0;
+        Square destination = state.board().pieceSquare(owner.color(), to);
+        Piece captured = to < state.board().sharedLength(owner.color()) ? capturableOpponent(state, owner, destination) : null;
+        piece.setProgress(to);
+        if (captured != null) captured.setProgress(-1);
+        state.recordFinisher(owner);
+        return to - from;
+    }
+
+    /** The level of the question square the piece stands on, or null when it is not on one. */
+    public Difficulty questionLevel(GameState state, int playerId, int pieceId) {
+        Player owner = state.players().get(playerId);
+        Piece piece = owner.pieces().get(pieceId);
+        if (piece.inCastle() || piece.progress() >= state.board().sharedLength(owner.color())) return null;
+        Square square = state.board().pieceSquare(owner.color(), piece.progress());
+        return square.type() == SquareType.QUESTION ? square.questionDifficulty() : null;
+    }
+
     /** True if the piece stands on a surprise square of the shared route. */
     public boolean onSurprise(GameState state, int playerId, int pieceId) {
         Player owner = state.players().get(playerId);

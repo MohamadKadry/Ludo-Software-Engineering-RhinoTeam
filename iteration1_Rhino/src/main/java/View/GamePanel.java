@@ -182,6 +182,7 @@ public final class GamePanel extends JPanel {
             case READY_TO_ROLL -> color.label() + "'s turn · roll the die";
             case AWAITING_SELECTION -> "Choose a highlighted piece";
             case AWAITING_SURPRISE_TARGET -> "Surprise · pick an opponent's piece";
+            case AWAITING_ANSWER -> "Question · answer to move";
             case FINISHED -> "Match complete";
         });
 
@@ -195,7 +196,8 @@ public final class GamePanel extends JPanel {
 
         roll.setEnabled(ready);
         roll.setText(ready ? (snapshot.bonusRollNext() ? "Roll UltraBoost turn" : "Roll die") : snapshot.finished() ? "Match complete"
-            : snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET ? "Pick an opponent's piece" : "Choose a piece first");
+            : snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET ? "Pick an opponent's piece"
+            : snapshot.phase() == TurnPhase.AWAITING_ANSWER ? "Answer the question" : "Choose a piece first");
         roll.setDisplayedMnemonicIndex(ready ? 0 : -1);   // underline R only while Alt+R can roll
         for (int i = 0; i < pieces.length; i++) {
             pieces[i].setEnabled(snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
