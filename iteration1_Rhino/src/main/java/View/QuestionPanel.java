@@ -31,6 +31,7 @@ public final class QuestionPanel extends JPanel {
                 "Educational Question", 18, true);
 
         questionText.setEditable(false);
+        questionText.setFocusable(false);
         questionText.setLineWrap(true);
         questionText.setWrapStyleWord(true);
         questionText.setRows(3);
@@ -114,6 +115,20 @@ public final class QuestionPanel extends JPanel {
         answerHandler.accept(index);
     }
 
+    /** After the answer: lights the right answer (and labels a wrong choice) and explains the effect. */
+    public void showResult(boolean correct, int correctIndex, int chosen, String message) {
+        for (int i = 0; i < answers.length; i++) {
+            String text = answers[i].getToolTipText() == null ? answers[i].getText() : answers[i].getToolTipText();
+            boolean right = i == correctIndex;
+            answers[i].putClientProperty("rhino.selected", right);
+            answers[i].setEnabled(right);            // the right answer stays lit; clicks are ignored once answered
+            answers[i].setText(right ? "Right answer:  " + text : i == chosen ? "Your answer:  " + text : text);
+            answers[i].repaint();
+        }
+        feedback.setText("<html><div style='width:400px'>" + message.replace("&", "&amp;").replace("<", "&lt;") + "</div></html>");
+        feedback.setForeground(correct ? new Color(0x9BE3B4) : Theme.ERROR);
+    }
+
     public void clearQuestion() {
 
         answered = false;
@@ -121,11 +136,13 @@ public final class QuestionPanel extends JPanel {
 
         questionText.setText("No active question");
         feedback.setText("Waiting for a question...");
+        feedback.setForeground(Theme.MUTED);
 
         for (int i = 0; i < 4; i++) {
 
             answers[i].setText("Answer " + (i + 1));
             answers[i].setToolTipText(null);
+            answers[i].putClientProperty("rhino.selected", false);
             answers[i].setEnabled(false);
         }
     }

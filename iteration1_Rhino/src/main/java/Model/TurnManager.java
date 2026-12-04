@@ -27,6 +27,12 @@ public final class TurnManager {
     private List<PieceRef> surpriseTargets = List.of();
     private int surpriseSteps, surpriseRoll;
     private boolean continueAfterTarget;
+    // Question state
+    private final QuestionService questions;  // null: question squares ask nothing (older tests)
+    private Question question;
+    private int questionPiece;
+    private boolean continueAfterAnswer;
+    private GameSnapshot.AnswerOutcome lastAnswer;
 
     /** Standard dice only (Easy); kept for existing callers and tests. */
     public TurnManager(GameState state, Die die, MovementService movement, GameClock clock) {
@@ -37,9 +43,18 @@ public final class TurnManager {
         this(state, dice, new UltraBoostDiceStrategy(new RandomDie(), new RandomDie(6)), new RandomDie(),
             new SurpriseDeck(new java.util.Random()), movement, clock);
     }
-    /** Full constructor: {@code bonusDice}, {@code surpriseDie} and {@code surprises} can be fixed in tests. */
+    /** Without questions: {@code bonusDice}, {@code surpriseDie} and {@code surprises} can be fixed in tests. */
     public TurnManager(GameState state, DiceStrategy dice, DiceStrategy bonusDice, Die surpriseDie,
             SurpriseDeck surprises, MovementService movement, GameClock clock) {
+        this(state, dice, bonusDice, surpriseDie, surprises, null, movement, clock);
+    }
+    /**
+     * Full constructor. {@code questions} picks the question for a question square (V2: random, by the square's
+     * level); null turns questions off.
+     */
+    public TurnManager(GameState state, DiceStrategy dice, DiceStrategy bonusDice, Die surpriseDie,
+            SurpriseDeck surprises, QuestionService questions, MovementService movement, GameClock clock) {
+        this.questions = questions;
         this.state = Objects.requireNonNull(state); this.dice = Objects.requireNonNull(dice);
         this.bonusDice = Objects.requireNonNull(bonusDice); this.surpriseDie = Objects.requireNonNull(surpriseDie);
         this.surprises = Objects.requireNonNull(surprises);
@@ -50,6 +65,7 @@ public final class TurnManager {
     public MoveResult roll() {
         if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return reject("Choose an opponent's piece to send back first.");
+        if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
         if (phase != TurnPhase.READY_TO_ROLL) return reject("Choose an eligible piece before rolling again.");
         boolean bonus = bonusRollNext;
         DiceStrategy using = bonus ? bonusDice : dice;
@@ -94,6 +110,7 @@ public final class TurnManager {
     public MoveResult selectPiece(int playerId, int pieceId) {
         if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return chooseSurpriseTarget(playerId, pieceId);
+        if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
         if (phase != TurnPhase.AWAITING_SELECTION) return reject("Roll the die before selecting a piece.");
         MoveResult result = movement.move(state, playerId, pieceId, lastDice);
         if (!result.accepted()) return reject(result.message());
@@ -101,6 +118,16 @@ public final class TurnManager {
         boolean again = inBonusRoll ? sixPendingAfterBonus : lastRoll == 6;
         inBonusRoll = false;
         String text = result.message();
+        lastAnswer = null;
+        Difficulty level = questions == null ? null : movement.questionLevel(state, playerId, pieceId);
+        if (level != null) {
+            question = questions.select(level);
+            questionPiece = pieceId;
+            continueAfterAnswer = again;
+            phase = TurnPhase.AWAITING_ANSWER;
+            int n = Math.abs(QuestionEffect.steps(level, true));
+            return accept(text + " Question! A right answer moves the piece " + n + " forward, a wrong one " + n + " back.");
+        }
         if (movement.onSurprise(state, playerId, pieceId)) {
             SurpriseOutcome outcome = surprises.draw();
             lastSurprise = outcome;
@@ -141,6 +168,31 @@ public final class TurnManager {
             }
         }
         return finishMove(text, again);
+    }
+
+    /**
+     * Answers the open question (V2 "Questions"): right moves the piece forward 1/2/3 squares by level,
+     * wrong moves it back as many. The effect is applied once; landing there does not ask another question.
+     * Any 6 rolled before still gives another roll.
+     */
+    public MoveResult answer(String questionId, int answerIndex) {
+        if (phase != TurnPhase.AWAITING_ANSWER || question == null) return reject("There is no question to answer.");
+        if (!question.id().equals(questionId)) return reject("That is not the current question.");
+        if (answerIndex < 0 || answerIndex > 3) return reject("Choose one of the four answers.");
+        boolean correct = question.isCorrect(answerIndex);
+        int steps = Math.abs(QuestionEffect.steps(question.difficulty(), correct));
+        int player = state.currentPlayerIndex();
+        int moved = correct ? movement.moveForward(state, player, questionPiece, steps)
+            : movement.moveBack(state, player, questionPiece, steps);
+        lastAnswer = new GameSnapshot.AnswerOutcome(player, question.id(), correct, correct ? moved : -moved);
+        String who = state.currentPlayer().name();
+        String text = (correct ? "Right! " + who + "'s piece moves forward " : "Wrong. " + who + "'s piece goes back ")
+            + moved + (moved == 1 ? " square." : " squares.")
+            + (moved < steps ? (correct ? " A Double Block or the finish stopped it." : " A Double Block or the start square stopped it.") : "")
+            + (correct ? "" : " The right answer was: " + question.options().get(question.correctIndex()) + ".");
+        question = null;
+        phase = TurnPhase.READY_TO_ROLL;
+        return finishMove(text, continueAfterAnswer);
     }
 
     /** Pieces of other players that are on the board and can still go back (not in a castle, on a start square or finished). */
@@ -208,6 +260,7 @@ public final class TurnManager {
         return new GameSnapshot(state.board(), players, state.currentPlayerIndex(), phase, lastRoll,
             lastRollPlayer, sixes, available, phase == TurnPhase.FINISHED ? finishedAt : clock.elapsedSeconds(),
             message, state.ranking(), bonusRollNext || inBonusRoll ? bonusDice.kind() : dice.kind(), lastDice,
-            lastSurprise, surpriseTargets, List.copyOf(losesNextTurn), bonusRollNext);
+            lastSurprise, surpriseTargets, List.copyOf(losesNextTurn), bonusRollNext,
+            phase == TurnPhase.AWAITING_ANSWER ? question : null, lastAnswer);
     }
 }

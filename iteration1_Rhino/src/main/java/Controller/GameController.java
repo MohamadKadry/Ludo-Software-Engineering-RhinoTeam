@@ -11,6 +11,8 @@ public final class GameController implements GameActions {
     private final Supplier<Die> dice;
     private final IntFunction<Die> boostDice;
     private final HistoryStore history;
+    /** Observer pattern (Worod): every new game state is published once; the window listens and redraws. */
+    private final GameStatePublisher publisher = new GameStatePublisher();
     private final AdminAuth auth;
     private final java.nio.file.Path questionFile;   // null: questions kept in memory (tests)
     private final java.nio.file.Path adminLog;
@@ -44,10 +46,13 @@ public final class GameController implements GameActions {
         this.history = Objects.requireNonNull(history);
         this.auth = Objects.requireNonNull(auth); this.questionFile = questionFile; this.adminLog = adminLog;
         window = new MainWindow(this);
+        publisher.addObserver(window::display);
     }
     public MainWindow window() { return window; }
     /** The current game's state, or null before a game starts (for tests). */
     GameSnapshot snapshot() { return turns == null ? null : turns.snapshot(); }
+    /** Lets other parts listen to game changes too (for example tests or a future statistics panel). */
+    public void addObserver(GameObserver observer) { publisher.addObserver(observer); }
     public void show() { window.setVisible(true); }
 @Override
 public void newGame() {
@@ -67,7 +72,8 @@ public void newGame() {
             GameState state = GameFactory.create(players, difficulty, new Random());
             DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
             DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
-            turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()), new MovementService(), new GameClock());
+            turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
+                new QuestionService(questionBank(), new Random()), new MovementService(), new GameClock());
             level = difficulty; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
             window.showGame(turns.snapshot());
             
@@ -85,7 +91,8 @@ public void newGame() {
             try { history.save(GameRecord.of(snapshot, level, startedAt)); historyProblem = null; }
             catch (RuntimeException e) { historyProblem = e.getMessage(); }
         }
-        window.display(snapshot);
+        publisher.notifyObservers(snapshot);
+        if (snapshot.phase() == TurnPhase.AWAITING_ANSWER && snapshot.question() != null) window.showQuestion(snapshot.question(), this);
     }
     /** The finished games, newest first. */
     @Override public void history() {
@@ -100,20 +107,16 @@ public void newGame() {
         window.showHistory(games, history.location().map(Object::toString).orElse(null), problem);
     }
     @Override public void refreshClock() { if (turns != null) window.updateClock(turns.snapshot().elapsedSeconds()); }
-@Override
-public void answerQuestion(String questionId, int answerIndex) {
-
-    if (answerIndex < 0 || answerIndex >= 4) {
-        return;
+    /** The player answered the open question: apply its effect once and show the result in the question window. */
+    @Override public void answerQuestion(String questionId, int answerIndex) {
+        if (turns == null) return;
+        Question asked = turns.snapshot().question();
+        MoveResult result = turns.answer(questionId, answerIndex);
+        if (!result.accepted() || asked == null) return;
+        GameSnapshot.AnswerOutcome outcome = turns.snapshot().lastAnswer();
+        window.questionAnswered(outcome.correct(), asked.correctIndex(), answerIndex, result.message());
+        afterMove();
     }
-
-    System.out.println(
-        "Question ID: " + questionId
-        + " | Selected answer: " + answerIndex
-    );
-
-    // TODO: Connect to question movement logic.
-}
 
     // ------------------------------------------------------------------ question management (admin)
 
