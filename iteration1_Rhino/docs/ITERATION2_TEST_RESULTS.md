@@ -6,13 +6,13 @@ game history, question management, Observer). Build target: Java release 19.
 ## Automated suite
 
 - Command: `build.ps1 -Test -GuiTest` (Windows) / JUnit 5 console with a virtual display (Linux).
-- Result: **237 tests, 0 failed, 0 skipped.** Iteration 1 tests (ModelTest 46, ControllerUiTest 4, view tests) still pass unchanged.
+- Result: **239 tests, 0 failed, 0 skipped.** Iteration 1 tests (ModelTest 46, ControllerUiTest 4, view tests) still pass unchanged.
 
 | Area | Test classes | Tests |
 |---|---|---|
 | Dice (Strategy), Boost / UltraBoost, castle exit, home path | BoostDiceTest, BoostDiceUiTest | 35 |
 | Rules V2 (Easy starts, Hard arrows, question effect) | RulesV2Test, AyatIteration2Test | 11 |
-| Surprise squares (10/10/10/30/30/10 %) and effects | SurpriseTest | 23 |
+| Surprise squares (10/10/10/30/30/10 %) and effects | SurpriseTest | 25 |
 | Questions during play: level, wait, right/wrong effect once, sixes, Double Block, finish | QuestionFlowTest, QuestionUiTest | 8 |
 | Observer: every move published once to every listener | ObserverTest | 2 |
 | Game history CSV (course template) and screen | HistoryStoreTest, HistoryUiTest | 14 |

@@ -90,7 +90,8 @@ public final class TurnManager {
         available = movement.availablePieces(state, state.currentPlayerIndex(), rolled);
         String what = player + (bonus ? " (extra turn) rolled " : " rolled ") + describe(rolled);
         if (available.isEmpty()) {
-            boolean again = bonus ? sixPendingAfterBonus : result == 6;
+            // A 6 on the step die gives another roll, also on the surprise UltraBoost roll (then with the level's own dice).
+            boolean again = result == 6 || (bonus && sixPendingAfterBonus);
             inBonusRoll = false;
             if (!again) advance();
             return accept(what + ": no piece can move. "
@@ -115,7 +116,8 @@ public final class TurnManager {
         MoveResult result = movement.move(state, playerId, pieceId, lastDice);
         if (!result.accepted()) return reject(result.message());
         phase = TurnPhase.READY_TO_ROLL; available = List.of();
-        boolean again = inBonusRoll ? sixPendingAfterBonus : lastRoll == 6;
+        // A 6 on the step die gives another roll, also on the surprise UltraBoost roll (then with the level's own dice).
+        boolean again = lastRoll == 6 || (inBonusRoll && sixPendingAfterBonus);
         inBonusRoll = false;
         String text = result.message();
         lastAnswer = null;
@@ -144,9 +146,9 @@ public final class TurnManager {
                     if (moved < 3) text += moved == 0 ? " It cannot move back." : " It could only move back " + moved + ".";
                 }
                 case LOSE_NEXT_TURN -> {
-                    // A pending 6 bonus would be this player's next turn, so that roll is the one lost.
-                    if (again) { again = false; text += " The 6 bonus roll is lost."; }
-                    else losesNextTurn.add(state.currentPlayerIndex());
+                    // The extra roll from a 6 is cancelled AND the player's next regular turn is skipped.
+                    if (again) { again = false; text += " The 6 bonus roll is cancelled too."; }
+                    losesNextTurn.add(state.currentPlayerIndex());
                 }
                 case EXTRA_ULTRA_TURN -> {
                     bonusRollNext = true; sixPendingAfterBonus = again; again = true;
