@@ -151,12 +151,18 @@ class SurpriseTest {
         assertEquals(0, t.snapshot().currentPlayer(), "only one turn is lost");
     }
 
-    @Test void loseNextTurnAfterASixCancelsTheBonusRollInstead() {
+    @Test void loseNextTurnAfterASixCancelsTheBonusRollAndSkipsTheNextTurnToo() {
         Scene s = new Scene(); s.green(0).setProgress(s.surprise - 6); s.blue(0).setProgress(5);
-        TurnManager t = s.turns(SurpriseOutcome.LOSE_NEXT_TURN, 1, 6, 1, 1);
+        TurnManager t = s.turns(SurpriseOutcome.LOSE_NEXT_TURN, 1, 6, 1, 1, 1);
         t.roll(); MoveResult r = t.selectPiece(0, 0);
-        assertEquals(1, t.snapshot().currentPlayer(), r.message());
-        assertEquals(List.of(), t.snapshot().losesNextTurn(), "the lost 6 bonus was the next turn");
+        assertEquals(1, t.snapshot().currentPlayer(), "the 6 bonus roll is cancelled: " + r.message());
+        assertTrue(r.message().contains("cancelled"), r.message());
+        assertEquals(List.of(0), t.snapshot().losesNextTurn(), "and Green's next regular turn is lost as well");
+        t.roll(); MoveResult blue = t.selectPiece(1, 0);
+        assertEquals(1, t.snapshot().currentPlayer(), "Green's next turn is skipped, so Blue plays again");
+        assertTrue(blue.message().contains("Green loses this turn"), blue.message());
+        t.roll(); t.selectPiece(1, 0);
+        assertEquals(0, t.snapshot().currentPlayer(), "after that Green plays again");
     }
 
     @Test void extraTurnUsesUltraBoostRightAway() {
@@ -187,6 +193,43 @@ class SurpriseTest {
         assertEquals(TurnPhase.AWAITING_SELECTION, t.snapshot().phase());
         t.selectPiece(0, 0);
         assertEquals(0, t.snapshot().currentPlayer(), "the earlier 6 still grants its roll");
+    }
+
+    @Test void aSixOnTheExtraUltraBoostRollGivesAnotherRollWithTheLevelDice() {
+        Scene s = new Scene(); s.green(0).setProgress(s.surprise - 3); s.blue(0).setProgress(5);
+        // Medium game: step dice 3 (lands on the surprise), then the extra UltraBoost roll is 6 x 1 = 6,
+        // then the next roll uses the Boost dice again.
+        TurnManager t = new TurnManager(s.state, BoostDiceTest.fixed(DiceKind.BOOST, 3, 2, 1, 2, 1, 2),
+            BoostDiceTest.fixed(DiceKind.ULTRABOOST, 6, 2), () -> 1,
+            new SurpriseDeck(n -> NUMBER.get(SurpriseOutcome.EXTRA_ULTRA_TURN)), new MovementService(), new GameClock(() -> 0L));
+        t.roll(); t.selectPiece(0, 0);
+        assertTrue(t.snapshot().bonusRollNext());
+        t.roll();
+        assertEquals(DiceKind.ULTRABOOST, t.snapshot().lastDice().kind());
+        MoveResult r = t.selectPiece(0, 0);
+        assertEquals(0, t.snapshot().currentPlayer(), "a 6 on the extra roll gives another roll: " + r.message());
+        assertFalse(t.snapshot().bonusRollNext());
+        assertEquals(DiceKind.BOOST, t.snapshot().diceKind(), "the next roll uses the level's own dice");
+        t.roll();
+        assertEquals(DiceKind.BOOST, t.snapshot().lastDice().kind());
+    }
+
+    @Test void aSixOnTheExtraRollStillGivesAnotherRollWhenNoPieceCanMove() {
+        Scene s = new Scene(); s.blue(0).setProgress(5);
+        for (int k = 1; k < 4; k++) s.green(k).setProgress(s.board.finishProgress(PlayerColor.GREEN));
+        s.green(0).setProgress(s.board.finishProgress(PlayerColor.GREEN) - 2);
+        TurnManager t = new TurnManager(s.state, BoostDiceTest.fixed(DiceKind.BOOST, 1, 2),
+            BoostDiceTest.fixed(DiceKind.ULTRABOOST, 6, 6), () -> 1,
+            new SurpriseDeck(n -> NUMBER.get(SurpriseOutcome.EXTRA_ULTRA_TURN)), new MovementService(), new GameClock(() -> 0L));
+        // Start the surprise extra roll directly (no board place lands on a surprise this close to the finish).
+        // The piece is 2 from its finish, so UltraBoost 6 x 5 = 30 cannot move, but the 6 must still keep the turn.
+        java.lang.reflect.Field f;
+        try { f = TurnManager.class.getDeclaredField("bonusRollNext"); f.setAccessible(true); f.setBoolean(t, true); }
+        catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        MoveResult r = t.roll();
+        assertTrue(r.message().contains("no piece can move"), r.message());
+        assertEquals(0, t.snapshot().currentPlayer(), "the 6 on the extra roll still gives another roll");
+        assertEquals(DiceKind.BOOST, t.snapshot().diceKind());
     }
 
     @Test void opponentBackLetsThePlayerChooseAPieceAndMovesItHalfTheRollRoundedUp() {
