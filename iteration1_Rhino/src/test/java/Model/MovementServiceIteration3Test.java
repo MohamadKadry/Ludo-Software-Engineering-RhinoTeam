@@ -92,6 +92,31 @@ class MovementServiceIteration3Test {
     }
 
     @Test
+    @DisplayName("MS-U07 Allow a partial move when no full move is available")
+    void partialMoveStopsBeforeDoubleBlock() {
+        green(0).setProgress(10);
+        placeYellowBlock();
+
+        assertEquals(List.of(0), movement.availablePieces(state, 0, 4));
+        assertTrue(movement.move(state, 0, 0, 4).accepted());
+        assertEquals(12, green(0).progress());
+    }
+
+    @Test
+    @DisplayName("MS-U08 Prefer an available full move to a partial one")
+    void fullMoveTakesPriorityOverPartialMove() {
+        green(0).setProgress(10);
+        green(1).setProgress(20);
+        placeYellowBlock();
+
+        assertEquals(List.of(1), movement.availablePieces(state, 0, 4));
+        assertFalse(movement.move(state, 0, 0, 4).accepted());
+        assertEquals(10, green(0).progress());
+        assertTrue(movement.move(state, 0, 1, 4).accepted());
+        assertEquals(24, green(1).progress());
+    }
+
+    @Test
     @DisplayName("MS-U09 Use the step die for a piece already on its home path")
     void ignoresBoostWhenAlreadyOnHomePath() {
         state = newGame(Difficulty.MEDIUM);
@@ -128,6 +153,27 @@ class MovementServiceIteration3Test {
     }
 
     @Test
+    @DisplayName("MS-U12 Do not return a question level on the home path")
+    void noQuestionLevelWhenAlreadyOnHomePath() {
+        state = newGame(Difficulty.MEDIUM);
+        int home = state.board().sharedLength(PlayerColor.GREEN);
+        green(0).setProgress(home);
+
+        assertNull(movement.questionLevel(state, 0, 0));
+        assertEquals(home, green(0).progress());
+    }
+
+    @Test
+    @DisplayName("MS-U13 Stop a backward move at a Double Block")
+    void backwardEffectStopsBeforeDoubleBlock() {
+        green(0).setProgress(15);
+        placeYellowBlock();
+
+        assertEquals(1, movement.moveBack(state, 0, 0, 4));
+        assertEquals(14, green(0).progress());
+    }
+
+    @Test
     @DisplayName("MS-U14 Enter the home path with a standard roll")
     void standardRollCarriesRemainingStepsIntoHomePath() {
         int home = state.board().sharedLength(PlayerColor.GREEN);
@@ -151,5 +197,10 @@ class MovementServiceIteration3Test {
 
     private Piece yellow(int pieceId) {
         return state.players().get(1).pieces().get(pieceId);
+    }
+
+    private void placeYellowBlock() {
+        yellow(0).setProgress(0);
+        yellow(1).setProgress(0);
     }
 }
