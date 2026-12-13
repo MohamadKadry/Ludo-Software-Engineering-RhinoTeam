@@ -14,9 +14,8 @@ public final class QuestionPanel extends JPanel {
 
     private final JButton[] answers = new JButton[4];
 
-    private final JLabel feedback =
-            Theme.label("Waiting for a question...", 13, false);
-
+    private final JTextArea feedback =
+        new JTextArea("Waiting for a question...");
     private boolean answered = false;
     private IntConsumer answerHandler;
 
@@ -40,8 +39,14 @@ public final class QuestionPanel extends JPanel {
         questionText.setForeground(Theme.TEXT);
         questionText.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 16f));
         title.setForeground(Theme.BRASS_LIGHT);
-        feedback.setForeground(Theme.MUTED);
-
+feedback.setEditable(false);
+feedback.setFocusable(false);
+feedback.setLineWrap(true);
+feedback.setWrapStyleWord(true);
+feedback.setOpaque(false);
+feedback.setRows(3);
+feedback.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
+feedback.setForeground(Theme.MUTED);
         JPanel header = Theme.column();
         header.add(title);
         header.add(Box.createVerticalStrut(8));
@@ -69,9 +74,21 @@ public final class QuestionPanel extends JPanel {
 
             choices.add(answers[i]);
         }
+add(choices, BorderLayout.CENTER);
 
-        add(choices, BorderLayout.CENTER);
-        add(feedback, BorderLayout.SOUTH);
+JScrollPane feedbackScroll = new JScrollPane(feedback);
+
+feedbackScroll.setBorder(null);
+feedbackScroll.setOpaque(false);
+feedbackScroll.getViewport().setOpaque(false);
+
+feedbackScroll.setHorizontalScrollBarPolicy(
+        JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+
+feedbackScroll.setVerticalScrollBarPolicy(
+        JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+
+add(feedbackScroll, BorderLayout.SOUTH);
     }
 
     public void showQuestion(
@@ -89,6 +106,7 @@ public final class QuestionPanel extends JPanel {
 
         questionText.setText(question);
         feedback.setText("Select one answer.");
+        feedback.setForeground(Theme.MUTED);
 
         for (int i = 0; i < 4; i++) {
 
@@ -125,8 +143,8 @@ public final class QuestionPanel extends JPanel {
             answers[i].setText(right ? "Right answer:  " + text : i == chosen ? "Your answer:  " + text : text);
             answers[i].repaint();
         }
-        feedback.setText("<html><div style='width:400px'>" + message.replace("&", "&amp;").replace("<", "&lt;") + "</div></html>");
-        feedback.setForeground(correct ? new Color(0x9BE3B4) : Theme.ERROR);
+feedback.setText(message);
+feedback.setCaretPosition(0);        feedback.setForeground(correct ? new Color(0x9BE3B4) : Theme.ERROR);
     }
 
     public void clearQuestion() {

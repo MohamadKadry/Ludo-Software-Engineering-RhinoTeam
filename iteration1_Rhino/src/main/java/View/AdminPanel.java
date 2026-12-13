@@ -65,9 +65,20 @@ public final class AdminPanel extends JPanel {
         title.setHorizontalAlignment(SwingConstants.CENTER);
         header.add(title, BorderLayout.CENTER);
         JButton logout = Theme.button("adminLogout", "Log out", Theme.Kind.GHOST);
+        logout.setPreferredSize(new Dimension(140, 46));
         logout.setToolTipText("Close question management and return to the main menu");
-        logout.addActionListener(e -> actions.adminLogout());
-        header.add(logout, BorderLayout.EAST);
+logout.addActionListener(e -> {
+    if (MainWindow.of(this).choose(
+            "Confirm logout",
+            "Are you sure you want to log out?",
+            MainWindow.text(
+                "You will return to the main menu."),
+            new String[]{"Cancel", "Log out"},
+            0) == 1) {
+
+        actions.adminLogout();
+    }
+});        header.add(logout, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         save = Theme.button("adminSave", "Save question", Theme.Kind.PRIMARY);
