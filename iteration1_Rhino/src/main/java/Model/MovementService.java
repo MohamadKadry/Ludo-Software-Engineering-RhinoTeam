@@ -62,14 +62,21 @@ public final class MovementService {
         return !piece.inCastle() && piece.progress() >= state.board().sharedLength(owner.color());
     }
 
+    /**
+     * Where each movable piece would go. A partial move (stopped by a Double Block) is offered only when no piece
+     * on the board can make a full move. Bringing a piece out of the castle is always offered as well: with a 6
+     * the player may choose between leaving the castle and the partial move (teacher, forum 5/12).
+     */
     private Map<Integer, Integer> destinations(GameState state, Player player, DiceRoll roll) {
-        Map<Integer, Integer> full = new LinkedHashMap<>(), partial = new LinkedHashMap<>();
+        Map<Integer, Integer> full = new TreeMap<>(), partial = new TreeMap<>(), release = new TreeMap<>();
         for (Piece piece : player.pieces()) {
             int steps = stepsFor(state, player, piece, roll);
             rules.plan(state, player, piece, steps).ifPresent(plan ->
-                (plan.full() ? full : partial).put(piece.id(), plan.destination()));
+                (piece.inCastle() ? release : plan.full() ? full : partial).put(piece.id(), plan.destination()));
         }
-        return full.isEmpty() ? partial : full;
+        Map<Integer, Integer> result = new TreeMap<>(full.isEmpty() ? partial : full);
+        result.putAll(release);
+        return result;
     }
 
     /**

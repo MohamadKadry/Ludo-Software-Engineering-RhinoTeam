@@ -21,6 +21,7 @@ class QuestionUiTest {
     @BeforeEach void open() throws Exception {
         Random random = new Random(5);
         edt(() -> { controller = new GameController(() -> () -> 1 + random.nextInt(6), f -> () -> 1 + random.nextInt(f), HistoryStore.inMemory());
+            controller.window().setAnimated(false);   // the whole game runs in one go, so pieces jump
             controller.show(); return null; });
         // plays the question window like a person: pick an answer, read the result, press Continue
         player = new Timer(30, e -> {

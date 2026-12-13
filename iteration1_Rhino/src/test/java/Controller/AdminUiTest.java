@@ -13,6 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Question management end to end: create the password, log in, add, edit and delete, log out. */
 @Tag("gui")
 class AdminUiTest {
+    /** Size of the built-in bank, so the test keeps working when questions are added to it. */
+    static final int N = QuestionCatalog.builtIn().size();
+    static final String NEXT = String.valueOf(N + 1);
     private GameController controller;
     private AdminAuth auth;
 
@@ -57,7 +60,7 @@ class AdminUiTest {
             assertFalse(setup.isShowing());
             assertTrue(main("adminPanel").isShowing());
             JTable table = (JTable) main("questionTable");
-            assertEquals(30, table.getRowCount());
+            assertEquals(N, table.getRowCount());
 
             // add
             ((JButton) main("adminNew")).doClick();
@@ -67,8 +70,8 @@ class AdminUiTest {
             for (int i = 0; i < 4; i++) ((JTextField) main("editAnswer" + i)).setText(a[i]);
             ((JRadioButton) main("editCorrect0")).doClick();
             ((JButton) main("adminSave")).doClick();
-            assertTrue(((JLabel) main("adminStatus")).getText().contains("#31 added"));
-            assertEquals(31, table.getRowCount());
+            assertTrue(((JLabel) main("adminStatus")).getText().contains("#" + NEXT + " added"));
+            assertEquals(N + 1, table.getRowCount());
 
             // a bad edit is refused with a clear message, nothing saved
             ((JTextField) main("editAnswer3")).setText("proxy");
@@ -77,7 +80,7 @@ class AdminUiTest {
 
             // filter and search
             ((AbstractButton) main("adminFilterHard")).doClick();
-            assertEquals(11, table.getRowCount());
+            assertEquals(QuestionCatalog.builtIn().stream().filter(q -> q.difficulty() == Difficulty.HARD).count() + 1, table.getRowCount());
             ((JTextField) main("adminSearch")).setText("controls access");
             assertEquals(1, table.getRowCount());
             assertEquals("Proxy", table.getValueAt(0, 3));
@@ -89,11 +92,11 @@ class AdminUiTest {
         // delete asks first (modal): answer "Delete"
         Timer confirm = new Timer(50, e -> { for (Window w : Window.getWindows()) if (w instanceof JDialog d && d.isShowing() && d.getName() != null && d.getName().startsWith("dialog_Delete")) ((JButton) find(d.getContentPane(), "dialogOption1")).doClick(); });
         confirm.start();
-        edt(() -> { controller.window().selectQuestion("31"); ((JButton) main("adminDelete")).doClick(); return null; });
+        edt(() -> { controller.window().selectQuestion(NEXT); ((JButton) main("adminDelete")).doClick(); return null; });
         confirm.stop();
         edt(() -> {
-            assertTrue(((JLabel) main("adminStatus")).getText().contains("#31 deleted"));
-            assertEquals(30, ((JTable) main("questionTable")).getRowCount());
+            assertTrue(((JLabel) main("adminStatus")).getText().contains("#" + NEXT + " deleted"));
+            assertEquals(N, ((JTable) main("questionTable")).getRowCount());
             ((JButton) main("adminLogout")).doClick();
             assertTrue(main("newGame").isShowing());
             return null;
@@ -133,7 +136,7 @@ class AdminUiTest {
         });
         edt(() -> {
             JTable table = (JTable) main("questionTable");
-            assertEquals(30, table.getRowCount());
+            assertEquals(N, table.getRowCount());
             assertEquals("1", table.getValueAt(0, 0));
             return null;
         });

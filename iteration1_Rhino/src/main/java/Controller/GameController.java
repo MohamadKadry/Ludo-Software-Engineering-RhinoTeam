@@ -23,11 +23,14 @@ public final class GameController implements GameActions {
     private Difficulty level;
     private java.time.LocalDateTime startedAt;
     private boolean recorded;
+    /** Sound effects; silent until the real game turns them on (tests stay quiet). */
+    private Sounds sounds = Sounds.silent();
     private String historyProblem;
     /** The real game: random dice, history kept in data/history.csv next to the JAR. */
     public GameController() {
         this(RandomDie::new, RandomDie::new, HistoryStore.atDefaultLocation(), AdminAuth.atDefaultLocation(),
             DataFolder.file("questions.dat"), DataFolder.file("admin-log.csv"));
+        sounds = Sounds.system();
     }
     /** For tests: the given step die, random Boost dice, history in memory only. */
     public GameController(Supplier<Die> dice) { this(dice, RandomDie::new); }
@@ -47,6 +50,7 @@ public final class GameController implements GameActions {
         this.auth = Objects.requireNonNull(auth); this.questionFile = questionFile; this.adminLog = adminLog;
         window = new MainWindow(this);
         publisher.addObserver(window::display);
+        publisher.addObserver(new GameSounds(effect -> sounds.play(effect)));
     }
     public MainWindow window() { return window; }
     /** The current game's state, or null before a game starts (for tests). */
@@ -67,6 +71,8 @@ public void newGame() {
     window.showSetup();
 }
     @Override public void mainMenu() { window.showHome(); }
+    @Override public boolean soundOn() { return !sounds.muted(); }
+    @Override public void setSoundOn(boolean on) { sounds.setMuted(!on); }
     @Override public void startGame(List<PlayerSpec> players, Difficulty difficulty) {
         try {
             GameState state = GameFactory.create(players, difficulty, new Random());
@@ -92,7 +98,14 @@ public void newGame() {
             catch (RuntimeException e) { historyProblem = e.getMessage(); }
         }
         publisher.notifyObservers(snapshot);
-        if (snapshot.phase() == TurnPhase.AWAITING_ANSWER && snapshot.question() != null) window.showQuestion(snapshot.question(), this);
+        if (snapshot.phase() == TurnPhase.AWAITING_ANSWER && snapshot.question() != null) {
+            Question asked = snapshot.question();
+            // the question opens once the piece has walked onto the question square
+            window.afterBoardMoves(() -> {
+                if (turns != null && turns.snapshot().phase() == TurnPhase.AWAITING_ANSWER && asked.equals(turns.snapshot().question()))
+                    window.showQuestion(asked, this);
+            });
+        }
     }
     /** The finished games, newest first. */
     @Override public void history() {
