@@ -23,6 +23,10 @@ private boolean endDialogShown = false;
     private final QuestionPanel questionPanel = new QuestionPanel();
 private JDialog questionDialog;
 private String activeQuestionId;
+/** True once the open question has been answered (its window then only waits for Continue). */
+private boolean activeAnswered;
+/** A question reached by the answer's own move: it opens when the player presses Continue. */
+private Runnable nextQuestion;
     private final Timer timer;
 
     public MainWindow(GameActions actions) {
@@ -177,6 +181,7 @@ private String activeQuestionId;
     public void showSetupError(String message) { setup.showError(message); }
 public void showGame(GameSnapshot snapshot) {
     endDialogShown = false;
+    nextQuestion = null;
     clearQuestion();
     game.display(snapshot);
     cards.show(content, "game");
@@ -209,7 +214,11 @@ public void display(GameSnapshot snapshot) {
      * and presses Continue; the controller then applies the effect. Closing is only possible after answering.
      */
     public void showQuestion(Question question, GameActions actions) {
-        if (question.id().equals(activeQuestionId) && questionDialog != null && questionDialog.isShowing()) return;
+        if (questionDialog != null && questionDialog.isShowing()) {
+            // The answer moved the piece onto another question square: ask it after Continue, so the result stays readable.
+            if (activeAnswered) nextQuestion = () -> showQuestion(question, actions);
+            return;
+        }
         clearQuestion();
         activeQuestionId = question.id();
         JDialog dialog = new JDialog(this, "Question · " + question.difficulty(), true);
@@ -244,10 +253,14 @@ public void display(GameSnapshot snapshot) {
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
         if (questionDialog == dialog) clearQuestion();   // closed some other way: never leave a stale question behind
+        Runnable next = nextQuestion;
+        nextQuestion = null;
+        if (next != null) next.run();
     }
 
     /** Shows the result of the answer inside the open question window. */
     public void questionAnswered(boolean correct, int correctIndex, int chosen, String message) {
+        activeAnswered = true;
         questionPanel.showResult(correct, correctIndex, chosen, message);
     }
 
@@ -259,6 +272,7 @@ public void clearQuestion() {
     }
 
     activeQuestionId = null;
+    activeAnswered = false;
     questionPanel.clearQuestion();
 }
 private void showMatchComplete(GameSnapshot snapshot) {
