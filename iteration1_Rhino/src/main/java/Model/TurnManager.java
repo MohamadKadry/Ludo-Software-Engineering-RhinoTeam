@@ -95,7 +95,7 @@ public final class TurnManager {
             inBonusRoll = false;
             if (!again) advance();
             return accept(what + ": no piece can move. "
-                + (again ? (bonus ? "The earlier 6 still grants another roll." : "The 6 still grants another roll.") : nextPrompt()));
+                + (again ? (result == 6 ? "The 6 still grants another roll." : "The earlier 6 still grants another roll.") : nextPrompt()));
         }
         phase = TurnPhase.AWAITING_SELECTION;
         return accept(what + ". Choose a highlighted piece or its button.");
