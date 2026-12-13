@@ -142,16 +142,16 @@ class TurnManagerTest {
         assertEquals(1, t.snapshot().currentPlayer(), "only one turn is lost: Yellow plays again");
     }
 
-    @Test @DisplayName("TM-09 Losing the next turn after a 6 cancels the extra roll and skips the next turn (BB-S2)")
-    void loseNextTurnAfterSixCancelsBonusAndSkips() {
+    @Test @DisplayName("TM-09 Losing the next turn after a 6 costs only the extra roll (BB-S2)")
+    void loseNextTurnAfterSixCostsOnlyTheExtraRoll() {
         SurpriseTest.Scene s = new SurpriseTest.Scene();
         s.green(0).setProgress(s.surprise - 6); s.blue(0).setProgress(5);
         TurnManager t = s.turns(SurpriseOutcome.LOSE_NEXT_TURN, 1, 6, 1, 1, 1);
         t.roll(); t.selectPiece(0, 0);
         assertEquals(1, t.snapshot().currentPlayer(), "the 6's extra roll is cancelled");
-        assertEquals(List.of(0), t.snapshot().losesNextTurn(), "and Green's next turn is lost");
+        assertEquals(List.of(), t.snapshot().losesNextTurn(), "but the next turn is not lost");
         t.roll(); t.selectPiece(1, 0);
-        assertEquals(1, t.snapshot().currentPlayer(), "Green is skipped, Blue plays again");
+        assertEquals(0, t.snapshot().currentPlayer(), "Green plays its next turn normally");
     }
 
     @Test @DisplayName("TM-10 The surprise extra turn uses UltraBoost and is not a third 6")

@@ -101,9 +101,9 @@ Automated as **TM-04** `thirdConsecutiveSixIsCancelled` – Pass. (Other classes
 
 ### BB-S2 – Surprise "lose the next turn"
 
-**Short description:** Landing on a surprise square with the "lose next turn" outcome makes the player miss their next turn; if the move was made with a 6, the 6's extra roll is cancelled too.
+**Short description:** Landing on a surprise square with the "lose next turn" outcome makes the player miss their next turn; if the move was made with a 6, the player loses only the 6's extra roll.
 
-**Requirement (Requirements V2, page 3, surprise outcomes, plus the team clarification approved in Iteration 2):** With 30 % probability the player loses the next turn. If the player reached the surprise square with a 6, the extra roll from the 6 is cancelled and the player's next regular turn is also skipped.
+**Requirement (Requirements V2, page 3, surprise outcomes, plus the teacher's answer on the course forum, 5 Dec 2026):** With 30 % probability the player loses the next turn. If the player reached the surprise square with a 6, only the extra roll from the 6 is lost and the player's next turn is played normally.
 
 **Equivalence classes**
 
@@ -116,15 +116,15 @@ Automated as **TM-04** `thirdConsecutiveSixIsCancelled` – Pass. (Other classes
 
 | Input | Class of each value | Expected output |
 |---|---|---|
-| Test board with a surprise square, Green and Blue. Green piece 6 squares before a surprise square; Green rolls 6; the surprise die gives LOSE_NEXT_TURN; then Blue rolls 1 and moves | o → EC1; r = 6 → EC3 | No extra roll for Green (turn passes to Blue); Green is on the lost-turn list; after Blue's move Green is skipped and Blue plays again |
+| Test board with a surprise square, Green and Blue. Green piece 6 squares before a surprise square; Green rolls 6; the surprise die gives LOSE_NEXT_TURN; then Blue rolls 1 and moves | o → EC1; r = 6 → EC3 | No extra roll for Green (turn passes to Blue); Green is not on the lost-turn list; after Blue's move Green plays its turn normally |
 
-Automated as **TM-09** `loseNextTurnAfterSixCancelsBonusAndSkips` – Pass.
+Automated as **TM-09** `loseNextTurnAfterSixCostsOnlyTheExtraRoll` – Pass.
 
 ---
 
 ## Unit tests – `TurnManagerTest` (T106)
 
-Run: JUnit 5.10.2 console launcher, OpenJDK 21 (compiled with `--release 19`), 13 Dec 2026. Full suite: 262 tests, 0 failed.
+Run: JUnit 5.10.2 console launcher, OpenJDK 21 (compiled with `--release 19`), 13 Dec 2026. Full suite: 279 tests, 0 failed (after the rule fixes on `iteration3/rules-fixes`).
 
 | Test ID | Description | Expected Value | Actual Value | Result | Developer |
 |---|---|---|---|---|---|
@@ -136,7 +136,7 @@ Run: JUnit 5.10.2 console launcher, OpenJDK 21 (compiled with `--release 19`), 1
 | TM-06 | Select before roll / roll twice / other player's piece | All refused, phase AWAITING_SELECTION | Refused, phase unchanged | Pass | Shadi |
 | TM-07 | Die returns 7 | Refused, same player, READY_TO_ROLL | Refused, unchanged | Pass | Shadi |
 | TM-08 | Lost turn skipped once, 3 players (WB-S2) | Blue plays, list empty, Yellow plays next round | As expected | Pass | Shadi |
-| TM-09 | Lose next turn after a 6 (BB-S2) | Turn passes, Green skipped once | As expected | Pass | Shadi |
+| TM-09 | Lose next turn after a 6 (BB-S2) | Turn passes; Green loses only the extra roll and plays next turn | As expected | Pass | Shadi |
 | TM-10 | Surprise extra turn with a 6 already rolled twice | UltraBoost roll, not cancelled as a third 6 | ULTRABOOST, no "third" | Pass | Shadi |
 | TM-11 | 6 on the UltraBoost extra turn | Another roll with the level's Boost dice | Player 0, dice BOOST | Pass | Shadi |
 | TM-12 | Question square blocks rolling | Roll refused until answered; right Medium answer +2 | Refused; +2; next player | Pass | Shadi |
