@@ -49,7 +49,17 @@ public final class GamePanel extends JPanel {
         JButton restart = Theme.button("newGameFromBoard", "New game", Theme.Kind.GHOST);
         restart.setPreferredSize(new Dimension(116, 38));
         restart.addActionListener(e -> actions.newGame());
-        top.add(restart, BorderLayout.EAST);
+        JButton sound = Theme.button("soundToggle", actions.soundOn() ? "Sound: On" : "Sound: Off", Theme.Kind.GHOST);
+        sound.setPreferredSize(new Dimension(116, 38));
+        sound.getAccessibleContext().setAccessibleDescription("Turns the game sounds on or off");
+        sound.addActionListener(e -> {
+            boolean on = !actions.soundOn();
+            actions.setSoundOn(on);
+            sound.setText(on ? "Sound: On" : "Sound: Off");
+        });
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0)); right.setOpaque(false);
+        right.add(sound); right.add(restart);
+        top.add(right, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
         board = new BoardPanel(actions::selectPiece);
