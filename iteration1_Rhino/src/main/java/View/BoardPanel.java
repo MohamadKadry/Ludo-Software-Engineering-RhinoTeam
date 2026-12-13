@@ -32,6 +32,10 @@ public final class BoardPanel extends JPanel {
     private transient Cell hovered;
     private final javax.swing.Timer pulse;
     private float phase;
+    /** Pieces walking square by square to their new place; empty when nothing moves. */
+    private final transient List<Walk> walks = new ArrayList<>();
+    private final javax.swing.Timer walker;
+    private boolean animated = true;
 
     public BoardPanel(BiConsumer<Integer, Integer> selection) {
         this.selection = selection; setName("board"); setOpaque(false);
@@ -39,6 +43,12 @@ public final class BoardPanel extends JPanel {
         getAccessibleContext().setAccessibleName("Ludo board; the numbered piece buttons in the side panel also select pieces");
         ToolTipManager.sharedInstance().registerComponent(this);
         pulse = new javax.swing.Timer(40, e -> { phase = (phase + 0.04f) % 1f; repaint(); });
+        walker = new javax.swing.Timer(15, e -> {
+            long now = System.currentTimeMillis();
+            walks.removeIf(w -> now >= w.end());
+            if (walks.isEmpty()) ((javax.swing.Timer) e.getSource()).stop();
+            repaint();
+        });
         addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 for (int i = hits.size() - 1; i >= 0; i--) {
@@ -68,7 +78,79 @@ public final class BoardPanel extends JPanel {
         return hits.stream().filter(h -> h.player == player).map(h -> h.shape.getBounds()).toList();
     }
 
-    public void display(GameSnapshot snapshot) { this.snapshot = snapshot; updatePulse(); repaint(); }
+    public void display(GameSnapshot snapshot) {
+        GameSnapshot before = this.snapshot;
+        this.snapshot = snapshot;
+        walks.clear();
+        if (animated && isShowing() && before != null && snapshot != null && before.board() == snapshot.board()) planWalks(before, snapshot);
+        if (walks.isEmpty()) walker.stop(); else if (!walker.isRunning()) walker.start();
+        updatePulse(); repaint();
+    }
+
+    /** Turns piece movement animation on or off (on by default). */
+    public void setAnimated(boolean animated) { this.animated = animated; if (!animated) { walks.clear(); walker.stop(); } }
+    /** For tests: whether a piece is still walking. */
+    public boolean animating() { return !walks.isEmpty(); }
+
+    // ------------------------------------------------------------------ movement animation
+
+    private static final long STEP_MS = 120, MAX_WALK_MS = 1700, SLIDE_MS = 380;
+
+    /** One piece walking through board points (in square units); a hop per step, a straight slide to/from the castle. */
+    private record Walk(int player, int piece, List<Point2D> points, List<Boolean> hop, long start, long stepMs) {
+        long end() { return start + stepMs * (points.size() - 1); }
+        Point2D at(long now, double[] lift) {
+            if (now <= start || points.size() == 1) { lift[0] = 0; return points.get(0); }
+            double steps = (now - start) / (double) stepMs;
+            int i = (int) Math.min(points.size() - 2, Math.floor(steps));
+            double f = Math.min(1, steps - i), ease = f * f * (3 - 2 * f);
+            Point2D a = points.get(i), b = points.get(i + 1);
+            lift[0] = hop.get(i) ? Math.sin(Math.PI * f) : 0;
+            return new Point2D.Double(a.getX() + (b.getX() - a.getX()) * ease, a.getY() + (b.getY() - a.getY()) * ease);
+        }
+    }
+
+    private void planWalks(GameSnapshot before, GameSnapshot after) {
+        long now = System.currentTimeMillis(), moverEnd = now;
+        int mover = before.currentPlayer();
+        List<int[]> others = new ArrayList<>();
+        for (GameSnapshot.PlayerView player : after.players())
+            for (GameSnapshot.PieceView piece : player.pieces()) {
+                int from = before.players().get(player.id()).pieces().get(piece.id()).progress(), to = piece.progress();
+                if (from == to) continue;
+                if (player.id() == mover) moverEnd = Math.max(moverEnd, addWalk(player, piece.id(), from, to, now));
+                else others.add(new int[]{player.id(), piece.id(), from, to});
+            }
+        for (int[] o : others) addWalk(after.players().get(o[0]), o[1], o[2], o[3], moverEnd + 60);   // knocked back after the mover lands
+    }
+
+    private long addWalk(GameSnapshot.PlayerView player, int piece, int from, int to, long start) {
+        List<Point2D> points = new ArrayList<>(); List<Boolean> hop = new ArrayList<>();
+        points.add(unitPoint(player, piece, from));
+        if (from < 0 || to < 0) {   // into or out of the castle: one slide
+            points.add(unitPoint(player, piece, to)); hop.add(false);
+            walks.add(new Walk(player.id(), piece, points, hop, start, SLIDE_MS));
+            return start + SLIDE_MS;
+        }
+        int dir = Integer.signum(to - from);
+        for (int k = from + dir; k != to + dir; k += dir) { points.add(unitPoint(player, piece, k)); hop.add(true); }
+        long step = Math.min(STEP_MS, MAX_WALK_MS / Math.max(1, points.size() - 1));
+        walks.add(new Walk(player.id(), piece, points, hop, start, step));
+        return start + step * (points.size() - 1);
+    }
+
+    /** Centre of a piece's place for a progress value, in square units from the board's top-left corner. */
+    private Point2D unitPoint(GameSnapshot.PlayerView player, int piece, int progress) {
+        if (progress < 0) return castleCenter(player.color(), piece, 0, 0, 1);
+        if (progress == snapshot.board().finishProgress(player.color())) return finishSpot(player, piece, 0, 0, 1);
+        Cell c = snapshot.board().pieceSquare(player.color(), progress).cell();
+        return new Point2D.Double(c.column() + 0.5, c.row() + 0.5);
+    }
+
+    private Walk walkOf(int player, int piece) {
+        for (Walk w : walks) if (w.player() == player && w.piece() == piece) return w;
+        return null;
+    }
 
     private void updatePulse() {
         boolean any = snapshot != null && (!snapshot.availablePieces().isEmpty() && snapshot.phase() == TurnPhase.AWAITING_SELECTION
@@ -119,6 +201,7 @@ public final class BoardPanel extends JPanel {
             Map<Cell, List<int[]>> occupied = new LinkedHashMap<>();
             for (GameSnapshot.PlayerView player : snapshot.players()) {
                 for (GameSnapshot.PieceView piece : player.pieces()) {
+                    if (walkOf(player.id(), piece.id()) != null) continue;   // drawn on top below, on its way
                     if (piece.inCastle()) {
                         Point2D c = castleCenter(player.color(), piece.id(), bx, by, u);
                         drawPiece(g, player, piece, c.getX(), c.getY(), u * 0.36);
@@ -138,6 +221,19 @@ public final class BoardPanel extends JPanel {
                     double cx = bx + (cell.column() + (i % cols + .5) / cols) * u, cy = by + (cell.row() + (i / cols + .5) / rows) * u;
                     drawPiece(g, p, p.pieces().get(ids[1]), cx, cy, radius);
                 }
+            }
+            long now = System.currentTimeMillis();
+            double[] lift = new double[1];
+            for (Walk w : List.copyOf(walks)) {
+                Point2D at = w.at(now, lift);
+                double radius = u * 0.36, cx = bx + at.getX() * u, cy = by + at.getY() * u - lift[0] * u * 0.32;
+                if (lift[0] > 0) {   // shadow on the table while the piece is in the air
+                    g.setColor(new Color(0, 0, 0, (int) (40 + 30 * (1 - lift[0]))));
+                    double sw = radius * (1.3 - 0.3 * lift[0]);
+                    g.fill(new Ellipse2D.Double(bx + at.getX() * u - sw, by + at.getY() * u + radius * 0.45, 2 * sw, sw * 0.55));
+                }
+                GameSnapshot.PlayerView p = snapshot.players().get(w.player());
+                drawPiece(g, p, p.pieces().get(w.piece()), cx, cy, radius);
             }
         } finally { g.dispose(); }
     }
