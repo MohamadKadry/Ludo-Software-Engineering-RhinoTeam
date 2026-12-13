@@ -277,6 +277,10 @@ public final class GamePanel extends JPanel {
         }
     }
 
+    /** Runs {@code action} when the pieces have finished walking. */
+    public void whenBoardSettled(Runnable action) { board.whenSettled(action); }
+    /** Turns piece movement animation on or off. */
+    public void setAnimated(boolean animated) { board.setAnimated(animated); }
     public void updateClock(long seconds) { clock.setText(GameClock.format(seconds)); }
 
     /** Small colour dot; with a ring for the current player. */

@@ -98,7 +98,14 @@ public void newGame() {
             catch (RuntimeException e) { historyProblem = e.getMessage(); }
         }
         publisher.notifyObservers(snapshot);
-        if (snapshot.phase() == TurnPhase.AWAITING_ANSWER && snapshot.question() != null) window.showQuestion(snapshot.question(), this);
+        if (snapshot.phase() == TurnPhase.AWAITING_ANSWER && snapshot.question() != null) {
+            Question asked = snapshot.question();
+            // the question opens once the piece has walked onto the question square
+            window.afterBoardMoves(() -> {
+                if (turns != null && turns.snapshot().phase() == TurnPhase.AWAITING_ANSWER && asked.equals(turns.snapshot().question()))
+                    window.showQuestion(asked, this);
+            });
+        }
     }
     /** The finished games, newest first. */
     @Override public void history() {

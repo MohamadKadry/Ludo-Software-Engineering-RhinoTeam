@@ -33,6 +33,26 @@ class BoardAnimationTest {
         } finally { edt(() -> { frame.dispose(); return null; }); }
     }
 
+    @Test void waitingActionsRunWhenThePieceArrives() throws Exception {
+        GameState s = easy(PlayerColor.GREEN, PlayerColor.BLUE);
+        piece(s, 0, 0).setProgress(3);
+        TurnManager t = turns(s, 5);
+        BoardPanel board = new BoardPanel((p, k) -> { });
+        java.util.concurrent.atomic.AtomicLong ranAt = new java.util.concurrent.atomic.AtomicLong();
+        JFrame frame = edt(() -> { JFrame f = new JFrame(); f.add(board); f.setSize(700, 700); f.setVisible(true); board.display(t.snapshot()); return f; });
+        try {
+            t.roll(); t.selectPiece(0, 0);
+            long start = System.currentTimeMillis();
+            edt(() -> { board.display(t.snapshot()); board.whenSettled(() -> ranAt.set(System.currentTimeMillis())); return null; });
+            assertEquals(0, ranAt.get(), "not before the piece arrives");
+            Thread.sleep(2300);
+            assertTrue(ranAt.get() - start >= 5 * 100, "ran after the 5-step walk");
+            java.util.concurrent.atomic.AtomicBoolean now = new java.util.concurrent.atomic.AtomicBoolean();
+            edt(() -> { board.whenSettled(() -> now.set(true)); return null; });
+            assertTrue(now.get(), "nothing walking: runs at once");
+        } finally { edt(() -> { frame.dispose(); return null; }); }
+    }
+
     @Test void nothingWalksWhenTheBoardIsNotOnScreen() {
         GameState s = easy(PlayerColor.GREEN, PlayerColor.BLUE);
         TurnManager t = turns(s, 6);

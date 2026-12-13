@@ -196,6 +196,10 @@ public void display(GameSnapshot snapshot) {
     }
 }
     public void updateClock(long seconds) { game.updateClock(seconds); }
+    /** Runs {@code action} after the moving piece has reached its square. */
+    public void afterBoardMoves(Runnable action) { game.whenBoardSettled(action); }
+    /** Turns piece movement animation on or off (tests that play a whole game in one go turn it off). */
+    public void setAnimated(boolean animated) { game.setAnimated(animated); }
     public boolean confirmNewGame() {
         return choose("Start a new game", "Leave this game?", text("Set up a new game? The current game will be lost.", Theme.MUTED),
             new String[]{"Keep playing", "Leave game"}, 1) == 1;

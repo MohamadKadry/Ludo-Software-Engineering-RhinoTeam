@@ -36,6 +36,8 @@ public final class BoardPanel extends JPanel {
     private final transient List<Walk> walks = new ArrayList<>();
     private final javax.swing.Timer walker;
     private boolean animated = true;
+    /** Actions waiting for the current walk to end (for example opening the question window). */
+    private final transient List<Runnable> afterWalk = new ArrayList<>();
 
     public BoardPanel(BiConsumer<Integer, Integer> selection) {
         this.selection = selection; setName("board"); setOpaque(false);
@@ -46,7 +48,7 @@ public final class BoardPanel extends JPanel {
         walker = new javax.swing.Timer(15, e -> {
             long now = System.currentTimeMillis();
             walks.removeIf(w -> now >= w.end());
-            if (walks.isEmpty()) ((javax.swing.Timer) e.getSource()).stop();
+            if (walks.isEmpty()) { ((javax.swing.Timer) e.getSource()).stop(); settle(); }
             repaint();
         });
         addMouseListener(new MouseAdapter() {
@@ -83,12 +85,24 @@ public final class BoardPanel extends JPanel {
         this.snapshot = snapshot;
         walks.clear();
         if (animated && isShowing() && before != null && snapshot != null && before.board() == snapshot.board()) planWalks(before, snapshot);
-        if (walks.isEmpty()) walker.stop(); else if (!walker.isRunning()) walker.start();
+        if (walks.isEmpty()) { walker.stop(); settle(); } else if (!walker.isRunning()) walker.start();
         updatePulse(); repaint();
     }
 
+    /** Runs {@code action} once every piece has arrived: now if nothing is walking. */
+    public void whenSettled(Runnable action) {
+        if (walks.isEmpty()) action.run(); else afterWalk.add(action);
+    }
+
+    private void settle() {
+        if (afterWalk.isEmpty()) return;
+        List<Runnable> ready = List.copyOf(afterWalk);
+        afterWalk.clear();
+        SwingUtilities.invokeLater(() -> ready.forEach(Runnable::run));
+    }
+
     /** Turns piece movement animation on or off (on by default). */
-    public void setAnimated(boolean animated) { this.animated = animated; if (!animated) { walks.clear(); walker.stop(); } }
+    public void setAnimated(boolean animated) { this.animated = animated; if (!animated) { walks.clear(); walker.stop(); settle(); } }
     /** For tests: whether a piece is still walking. */
     public boolean animating() { return !walks.isEmpty(); }
 
