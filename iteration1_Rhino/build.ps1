@@ -27,7 +27,24 @@ if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
 $resources = Join-Path $projectRoot 'src/main/resources'
 if (Test-Path -LiteralPath $resources) { Get-ChildItem -LiteralPath $resources | Copy-Item -Destination $classes -Recurse -Force }
 $jarPath = Join-Path $projectRoot 'Rhino-iteration1.jar'
-& $jarTool "-J-Djava.io.tmpdir=$buildRoot" --create --file $jarPath --main-class Controller.Main -C $classes .
+$manifest = Join-Path $compilationRoot 'manifest.mf'
+
+$manifestContent = @"
+Manifest-Version: 1.0
+Main-Class: Controller.Main
+Class-Path: tools/lib/sqlite-jdbc-3.46.1.0.jar
+  tools/lib/slf4j-api-1.7.36.jar
+  tools/lib/slf4j-nop-1.7.36.jar
+
+"@
+
+[System.IO.File]::WriteAllText(
+    $manifest,
+    $manifestContent + "`r`n",
+    [System.Text.UTF8Encoding]::new($false)
+)
+
+& $jarTool "-J-Djava.io.tmpdir=$buildRoot" --create --file $jarPath --manifest $manifest -C $classes .
 if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
 Write-Output "Built: $jarPath"
 if ($Test -or $GuiTest) {
@@ -40,7 +57,7 @@ if ($Test -or $GuiTest) {
     [System.IO.File]::WriteAllLines($testList, $testSources, [System.Text.UTF8Encoding]::new($false))
     & $compiler --release 19 -encoding UTF-8 -cp "$classes;$junit" -d $testClasses "@$testList"
     if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
-    $arguments = @('-jar', $junit, 'execute', '--class-path', "$classes;$testClasses", '--scan-class-path', '--disable-ansi-colors', '--details', 'summary')
+    $arguments = @('-jar', $junit, 'execute', '--class-path', "$classes;$testClasses;$projectRoot/tools/lib/sqlite-jdbc-3.46.1.0.jar;$projectRoot/tools/lib/slf4j-api-1.7.36.jar;$projectRoot/tools/lib/slf4j-nop-1.7.36.jar", '--scan-class-path', '--disable-ansi-colors', '--details', 'summary')
     if ($GuiTest -and -not $Test) { $arguments += @('--include-tag', 'gui') }
     elseif (-not $GuiTest) { $arguments += @('--exclude-tag', 'gui') }
     & $javaTool @arguments
