@@ -67,7 +67,8 @@ public final class Sounds {
             case RIGHT -> seq(new double[][]{{659, .09}, {784, .09}, {1047, .22}}, 0.32, Wave.TRIANGLE);
             case WRONG -> seq(new double[][]{{311, .16}, {233, .3}}, 0.3, Wave.SQUARE_SOFT);
             case FINISH -> seq(new double[][]{{523, .1}, {659, .1}, {784, .1}, {1047, .28}}, 0.3, Wave.TRIANGLE);
-            case WIN -> seq(new double[][]{{523, .12}, {523, .12}, {523, .12}, {698, .3}, {880, .12}, {784, .12}, {1047, .6}}, 0.32, Wave.TRIANGLE);
+            case WIN -> mix(seq(new double[][]{{523, .12}, {523, .12}, {523, .12}, {698, .3}, {880, .12}, {784, .12}, {1047, .6}}, 0.32, Wave.TRIANGLE),
+                            applause(2.6), 1.1);   // fanfare, then applause
         };
         byte[] out = new byte[s.length * 2];
         for (int i = 0; i < s.length; i++) {
@@ -105,6 +106,35 @@ public final class Sounds {
                 s[at + i] += (float) (volume * env * (wave(w, phase) + 0.25 * wave(Wave.SINE, phase * 2)));
             }
             at += len;
+        }
+        return s;
+    }
+
+    /** Adds {@code b} on top of {@code a}, starting {@code at} seconds in. */
+    private static float[] mix(float[] a, float[] b, double at) {
+        int start = (int) (at * RATE);
+        float[] s = java.util.Arrays.copyOf(a, Math.max(a.length, start + b.length));
+        for (int i = 0; i < b.length; i++) s[start + i] += b[i];
+        return s;
+    }
+
+    /** A crowd clapping: many short bursts of noise, swelling and then fading out. */
+    private static float[] applause(double seconds) {
+        int n = (int) (seconds * RATE);
+        float[] s = new float[n];
+        java.util.Random r = new java.util.Random(3);
+        int claps = (int) (seconds * 38);
+        for (int c = 0; c < claps; c++) {
+            int start = (int) (r.nextDouble() * (n - 0.03 * RATE));
+            double where = start / (double) n;
+            double amp = 0.22 * Math.min(1, where * 5) * (1 - where) * (0.6 + 0.4 * r.nextDouble());
+            double last = 0;
+            for (int i = 0; i < (int) (0.025 * RATE); i++) {
+                double t = i / RATE;
+                double white = r.nextDouble() * 2 - 1;
+                last = last * 0.55 + white * 0.45;              // soften the hiss a little
+                s[start + i] += (float) (amp * last * Math.exp(-t * 180));
+            }
         }
         return s;
     }

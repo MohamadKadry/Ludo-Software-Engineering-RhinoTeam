@@ -116,12 +116,23 @@ class SetupPanelTest {
         assertEquals(PlayerColor.BLUE, specs().get(1).color());
     }
 
-    /** TU-W6 – black-box side of WB-W2 (isFree): a colour that another player holds is not free. */
-    @Test void aColourHeldByAnotherPlayerCannotBePicked() throws Exception {
-        AbstractButton greenForPlayer2 = button("playerColor1_GREEN");   // Player 1 has Green
-        assertFalse(greenForPlayer2.isEnabled());
-        edt(greenForPlayer2::doClick);
-        assertEquals(PlayerColor.YELLOW, specs().get(1).color(), "Player 2 keeps Yellow");
+    /** TU-W6 – black-box side of WB-W2 (isFree): a colour another player holds is not free, so the two players swap. */
+    @Test void pickingAColourHeldByAnotherPlayerSwapsTheirColours() throws Exception {
+        edt(() -> button("playerColor1_GREEN").doClick());   // Player 1 has Green, Player 2 has Yellow
+        List<PlayerSpec> s = specs();
+        assertEquals(PlayerColor.GREEN, s.get(1).color(), "Player 2 gets Green");
+        assertEquals(PlayerColor.YELLOW, s.get(0).color(), "Player 1 gets Player 2's Yellow");
+    }
+
+    /** TU-W15 – with 4 players every colour is taken; two players can still swap. */
+    @Test void withFourPlayersTwoPlayersCanSwapColours() throws Exception {
+        edt(() -> button("playerCount4").doClick());
+        PlayerColor p2 = specs().get(1).color(), p3 = specs().get(2).color();
+        edt(() -> button("playerColor1_" + p3.name()).doClick());
+        List<PlayerSpec> s = specs();
+        assertEquals(p3, s.get(1).color(), "Player 2 gets Player 3's colour");
+        assertEquals(p2, s.get(2).color(), "Player 3 gets Player 2's old colour");
+        assertEquals(4, s.stream().map(PlayerSpec::color).distinct().count(), "still four different colours");
     }
 
     /** TU-W7 */
@@ -182,6 +193,14 @@ class SetupPanelTest {
         List<PlayerSpec> s = specs();
         assertEquals(PlayerColor.BLUE, s.get(1).color(), "Player 2 keeps Blue");
         assertEquals(3, s.stream().map(PlayerSpec::color).distinct().count(), "three different colours");
+    }
+
+    /** TU-W16 – the footer says which colours changed, so a swapped player is not surprised. */
+    @Test void aColourChangeIsAnnouncedInTheFooter() throws Exception {
+        edt(() -> button("playerColor1_BLUE").doClick());
+        assertEquals("Player 2 is now Blue.", footerError().getText());
+        edt(() -> button("playerColor0_BLUE").doClick());   // Player 1 takes Blue from Player 2
+        assertEquals("Colours swapped: Player 1 is now Blue, Player 2 is now Green.", footerError().getText());
     }
 
     /** TU-W13 */

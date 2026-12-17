@@ -11,7 +11,7 @@ Feature under test: **game setup screen** (`View.SetupPanel`, branch `iteration3
 **ii. Short description:**
 When the setup data is invalid, `showError` writes the error message at the bottom of the setup screen. If the message names a player ("Player N …") and N is between 1 and 4, it also marks that player's row as invalid and moves the keyboard focus to that player's name field.
 
-**iii. Code tested:** `SetupPanel.showError(String message)`, lines 317–326 (node numbers in `/* */`)
+**iii. Code tested:** `SetupPanel.showError(String message)`, lines 327–336 (node numbers in `/* */`)
 
 ```java
 private static final Pattern PLAYER = Pattern.compile("Player (\\d)");
@@ -82,7 +82,7 @@ Actual result when run (15/12/2026): as expected – **Pass**.
 **ii. Short description:**
 Each player must have a different colour. `isFree` checks whether a colour is still free for a given seat: it goes over the active players, skips the asking seat, and returns `false` as soon as another active player already has that colour; otherwise it returns `true`.
 
-**iii. Code tested:** `SetupPanel.isFree(PlayerColor color, int seat)`, lines 259–263 (node numbers in `/* */`)
+**iii. Code tested:** `SetupPanel.isFree(PlayerColor color, int seat)`, lines 268–272 (node numbers in `/* */`)
 
 ```java
 private boolean isFree(PlayerColor color, int seat) {
@@ -263,9 +263,9 @@ Actual result when run (16/12/2026): game not created, message "Player 2 needs a
 # JUnit unit tests (T103) – Worod
 
 **Class under test:** `View.SetupPanel` (the game setup screen)
-**Test code:** `src/test/java/View/SetupPanelTest.java` – 14 tests
+**Test code:** `src/test/java/View/SetupPanelTest.java` – 16 tests
 **How the tests work:** each test opens a new setup screen with a fake controller (`RecordingActions`) that only records what the screen asks for. The tests click buttons and type in fields by their component names, the same way a player uses the screen. No window is opened, so the tests also run without a screen.
-**Run on:** 17/12/2026 – `SetupPanelTest` 14/14 pass (with and without a screen); full project suite 308/308 pass.
+**Run on:** 17/12/2026 – `SetupPanelTest` 16/16 pass (with and without a screen); full project suite 315/315 pass.
 
 | Test ID | Description | Expected value | Actual value | Result | Developer |
 |---|---|---|---|---|---|
@@ -274,7 +274,7 @@ Actual result when run (16/12/2026): game not created, message "Player 2 needs a
 | TU-W3 | Click "3" players: which name fields can be typed in | Seats 1–3 enabled, seat 4 disabled | Seats 1–3 enabled, seat 4 disabled | Pass | Worod |
 | TU-W4 | Type "Worod" and "Shadi" in seats 1 and 2 | Names returned in seat order: Worod, Shadi | Worod, Shadi | Pass | Worod |
 | TU-W5 | Player 2 clicks Blue (a free colour) | Player 2's colour = Blue | Blue | Pass | Worod |
-| TU-W6 | Player 2 tries Green, held by Player 1 (black-box side of WB-W2 `isFree`) | Green button disabled; Player 2 keeps Yellow | Disabled; Yellow | Pass | Worod |
+| TU-W6 | Player 2 clicks Green, held by Player 1 (black-box side of WB-W2 `isFree`: the colour is not free) | The two players swap: Player 2 = Green, Player 1 = Yellow | Green; Yellow | Pass | Worod |
 | TU-W7 | Player 1 changes to Red, then Player 2 picks Green | Green enabled again; Player 2 = Green | Enabled; Green | Pass | Worod |
 | TU-W8 | Names Worod, Ayat; choose Hard; click "START THE GAME" | Controller gets startGame with [Worod, Ayat] and Hard | startGame, [Worod, Ayat], Hard | Pass | Worod |
 | TU-W9 | `showError("Player 2 needs a name. …")` (WB-W1 path 1→2→4→5→6→7→8→9) | Footer shows the message; Player 2's seat error visible with the message; Player 1's hidden | As expected | Pass | Worod |
@@ -283,5 +283,20 @@ Actual result when run (16/12/2026): game not created, message "Player 2 needs a
 | TU-W12 | `showError` about Player 1, then `clearError()` | Footer empty; Player 1's seat error hidden | As expected | Pass | Worod |
 | TU-W13 | Click "Main menu" on the setup screen | Controller gets mainMenu only (no game started) | mainMenu only | Pass | Worod |
 | TU-W14 | Player 2 picks Blue (Player 3's default), then click "3" players (T82 finding 5) | Player 2 keeps Blue; 3 different colours | Blue; 3 different colours | Pass | Worod |
+| TU-W15 | 4 players (every colour taken); Player 2 clicks Player 3's colour | Players 2 and 3 swap colours; still 4 different colours | Swapped; 4 different | Pass | Worod |
+| TU-W16 | Player 2 picks Blue; then Player 1 takes Blue from Player 2 | Footer: "Player 2 is now Blue." then "Colours swapped: Player 1 is now Blue, Player 2 is now Green." | Both messages shown | Pass | Worod |
 
-TU-W9, TU-W10 and TU-W11 together cover the branches (5,6), (5,9), (7,8) and (7,9) of WB-W1 (`showError`); TU-W6 and TU-W7 cover a taken colour and a free colour in WB-W2 (`isFree`).
+TU-W9, TU-W10 and TU-W11 together cover the branches (5,6), (5,9), (7,8) and (7,9) of WB-W1 (`showError`); TU-W6, TU-W7 and TU-W15 cover a taken colour and a free colour in WB-W2 (`isFree`).
+
+## Additional JUnit tests – end-of-match celebration (`MatchCelebrationTest`)
+
+**Class under test:** `View.MatchCelebration` (the "Match complete" window: podium, compliments, match time, confetti) and the win sound in `View.Sounds`.
+**Run on:** 17/12/2026 – 5/5 pass (TU-W21 needs a screen).
+
+| Test ID | Description | Expected value | Actual value | Result | Developer |
+|---|---|---|---|---|---|
+| TU-W17 | Ranking Ayat, Worod, Mohamad, Shadi | Places 1–4 in that order; 1st "Champion of the table!", 4th "Good game – the next one is yours!"; 1st has Ayat's colour | As expected | Pass | Worod |
+| TU-W18 | Headline of the window | "Ayat wins the match!"; with no ranking "Match complete!" | As expected | Pass | Worod |
+| TU-W19 | Match time 425 s and 3723 s | "Match time 07:05", "Match time 1:02:03" | As expected | Pass | Worod |
+| TU-W20 | The win sound | Fanfare + applause: longer than 3 s and more than 4× the "piece finished" sound | As expected | Pass | Worod |
+| TU-W21 | Game ends; the window and the sound both hear it (window first, like in the game) | The win sound starts before the end window is closed | Sound first, then the window | Pass | Worod |
