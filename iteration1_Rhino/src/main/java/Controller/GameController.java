@@ -201,9 +201,7 @@ public void restoreQuestions() {
                     QuestionCatalog.builtIn());
 
         } else if (questionFile.toString().endsWith(".db")) {
-            var sqlite = SqliteQuestionRepository.at(questionFile);
-            sqlite.restoreBuiltIn();
-            catalog = sqlite;
+            catalog = SqliteQuestionRepository.restoreBuiltIn(questionFile);
 
         } else {
             catalog = QuestionCatalog.restoreBuiltIn(questionFile);
@@ -256,6 +254,11 @@ public void restoreQuestions() {
             window.showAdmin(all, where, message, false, false);
             if (select != null) window.selectQuestion(select);
         } catch (AdminAccessException e) { adminCheckDenied(e); }
+        catch (QuestionDataException | java.io.UncheckedIOException e) {
+    window.showAdmin(List.of(), null, e.getMessage(), true, true);
+}
+    
+    
     }
 
     private void adminCheckDenied(AdminAccessException e) {
