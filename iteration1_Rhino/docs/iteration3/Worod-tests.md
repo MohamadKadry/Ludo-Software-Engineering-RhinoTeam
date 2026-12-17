@@ -1,4 +1,4 @@
-# Iteration 3 – Tests – Worod (T101 white-box, T102 black-box)
+# Iteration 3 – Tests – Worod (T101 white-box, T102 black-box, T103 JUnit)
 
 Feature under test: **game setup screen** (`View.SetupPanel`, branch `iteration3/worod`)
 
@@ -256,3 +256,31 @@ Only one input value is in an invalid class (EC9).
 Actual result when run (16/12/2026): game not created, message "Player 2 needs a name. Spaces alone are not a name." – **Pass**.
 
 **vi. Developer:** Worod
+
+---
+---
+
+# JUnit unit tests (T103) – Worod
+
+**Class under test:** `View.SetupPanel` (the game setup screen)
+**Test code:** `src/test/java/View/SetupPanelTest.java` – 13 tests
+**How the tests work:** each test opens a new setup screen with a fake controller (`RecordingActions`) that only records what the screen asks for. The tests click buttons and type in fields by their component names, the same way a player uses the screen. No window is opened, so the tests also run without a screen.
+**Run on:** 17/12/2026 – `SetupPanelTest` 13/13 pass (with and without a screen); full project suite 307/307 pass.
+
+| Test ID | Description | Expected value | Actual value | Result | Developer |
+|---|---|---|---|---|---|
+| TU-W1 | Default setup: number of players and colours | 2 players: Green, Yellow | 2 players: Green, Yellow | Pass | Worod |
+| TU-W2 | Click "4" players | 4 players, 4 different colours | 4 players, 4 different colours | Pass | Worod |
+| TU-W3 | Click "3" players: which name fields can be typed in | Seats 1–3 enabled, seat 4 disabled | Seats 1–3 enabled, seat 4 disabled | Pass | Worod |
+| TU-W4 | Type "Worod" and "Shadi" in seats 1 and 2 | Names returned in seat order: Worod, Shadi | Worod, Shadi | Pass | Worod |
+| TU-W5 | Player 2 clicks Blue (a free colour) | Player 2's colour = Blue | Blue | Pass | Worod |
+| TU-W6 | Player 2 tries Green, held by Player 1 (black-box side of WB-W2 `isFree`) | Green button disabled; Player 2 keeps Yellow | Disabled; Yellow | Pass | Worod |
+| TU-W7 | Player 1 changes to Red, then Player 2 picks Green | Green enabled again; Player 2 = Green | Enabled; Green | Pass | Worod |
+| TU-W8 | Names Worod, Ayat; choose Hard; click "START THE GAME" | Controller gets startGame with [Worod, Ayat] and Hard | startGame, [Worod, Ayat], Hard | Pass | Worod |
+| TU-W9 | `showError("Player 2 needs a name. …")` (WB-W1 path 1→2→4→5→6→7→8→9) | Footer shows the message; Player 2's seat error visible with the message; Player 1's hidden | As expected | Pass | Worod |
+| TU-W10 | `showError("Choose a difficulty.")` (WB-W1 edge (5,9) False) | Footer shows the message; no seat marked | As expected | Pass | Worod |
+| TU-W11 | `showError("Player 9 is not at the table.")` (WB-W1 edge (7,9) False) | No exception; no seat marked | As expected | Pass | Worod |
+| TU-W12 | `showError` about Player 1, then `clearError()` | Footer empty; Player 1's seat error hidden | As expected | Pass | Worod |
+| TU-W13 | Click "Main menu" on the setup screen | Controller gets mainMenu only (no game started) | mainMenu only | Pass | Worod |
+
+TU-W9, TU-W10 and TU-W11 together cover the branches (5,6), (5,9), (7,8) and (7,9) of WB-W1 (`showError`); TU-W6 and TU-W7 cover a taken colour and a free colour in WB-W2 (`isFree`).
