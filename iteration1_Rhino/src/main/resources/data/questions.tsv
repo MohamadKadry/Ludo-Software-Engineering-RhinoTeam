@@ -28,3 +28,5 @@
 28	HARD	What is a risk of bypassing layers in a layered design?	Enforcing domain invariants	Breaking boundaries and increasing coupling	Automatically improving maintainability	Eliminating all dependencies	1
 29	HARD	What should happen when new evidence changes the work needed to meet the Sprint Goal?	Developers adapt the Sprint Backlog as they learn	Cancel all testing	Hide the change until release	Automatically extend the Sprint	0
 30	HARD	Which test best checks that the View updates after a legal Model movement?	Only a compiler syntax check	Only a spelling review	Only a question-bank count	Integration test of Model-to-View state propagation	3
+31	MEDIUM	A bug fix changes TurnManager. Which test run best shows that the fix did not break other features?	Run only the new test for the fix	Rerun the full existing test suite (regression testing)	Ask a teammate to play one game	Check that the code compiles	1
+32	HARD	A white-box test of a block with 2 independent if statements (no loops) must reach 100% branch coverage. What is the minimum number of test cases?	1	2	3	4	1

@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Admin password, lockout, sessions, the encrypted question bank and the protection proxy. */
 class AdminSecurityTest {
+    /** Size of the built-in bank, so the test keeps working when questions are added to it. */
+    static final int N = QuestionCatalog.builtIn().size();
+    static final String NEXT = String.valueOf(N + 1);
     @TempDir Path dir;
 
     /** A clock the test can move forward. */
@@ -91,7 +94,7 @@ class AdminSecurityTest {
     @Test void theFirstRunWritesTheBuiltInQuestionsEncrypted() throws Exception {
         Path file = dir.resolve("data").resolve("questions.dat");
         QuestionCatalog bank = QuestionCatalog.at(file);
-        assertEquals(30, bank.findAll().size());
+        assertEquals(N, bank.findAll().size());
         byte[] raw = Files.readAllBytes(file);
         assertEquals("RLQ1", new String(raw, 0, 4, StandardCharsets.US_ASCII));
         String asText = new String(raw, StandardCharsets.ISO_8859_1);
@@ -105,14 +108,14 @@ class AdminSecurityTest {
         Path file = dir.resolve("questions.dat");
         QuestionCatalog bank = QuestionCatalog.at(file);
         Question added = bank.add(Difficulty.HARD, "  Which pattern wraps an object to control access?  ", List.of("Proxy", "Adapter", "Facade", "Bridge"), 0);
-        assertEquals("31", added.id());
+        assertEquals(NEXT, added.id());
         assertEquals("Which pattern wraps an object to control access?", added.prompt());
         bank.update("1", Difficulty.EASY, "מי מציג את לוח המשחק?", List.of("View", "Model", "Controller", "Repository"), 0);
-        bank.delete("31");
+        bank.delete(NEXT);
         QuestionCatalog again = QuestionCatalog.at(file);
-        assertEquals(30, again.findAll().size());
+        assertEquals(N, again.findAll().size());
         assertEquals("מי מציג את לוח המשחק?", again.findAll().stream().filter(q -> q.id().equals("1")).findFirst().orElseThrow().prompt());
-        assertEquals("31", again.add(Difficulty.EASY, "Next?", ANSWERS, 1).id());
+        assertEquals(NEXT, again.add(Difficulty.EASY, "Next?", ANSWERS, 1).id());
     }
     @Test void questionsAreCheckedBeforeSaving() {
         QuestionCatalog bank = QuestionCatalog.inMemory(QuestionCatalog.builtIn());
@@ -125,7 +128,7 @@ class AdminSecurityTest {
         assertThrows(IllegalArgumentException.class, () -> bank.add(Difficulty.EASY, "x".repeat(QuestionCatalog.MAX_PROMPT + 1), ANSWERS, 0));
         assertThrows(IllegalArgumentException.class, () -> bank.update("999", Difficulty.EASY, "Q?", ANSWERS, 0));
         assertEquals("Answer 4 is the same as another answer.", QuestionCatalog.problem("Q?", List.of("a", "b", "c", "A"), 0));
-        assertEquals(30, bank.findAll().size());
+        assertEquals(N, bank.findAll().size());
     }
     @Test void eachLevelKeepsAtLeastTenQuestions() {
         QuestionCatalog bank = QuestionCatalog.inMemory(QuestionCatalog.builtIn());
@@ -133,7 +136,7 @@ class AdminSecurityTest {
         assertThrows(IllegalArgumentException.class, () -> bank.update("1", Difficulty.HARD, "Q?", ANSWERS, 0));
         Question extra = bank.add(Difficulty.EASY, "Extra?", ANSWERS, 2);
         bank.delete("1");   // now Easy has 10 left
-        assertEquals(30, bank.findAll().size());
+        assertEquals(N, bank.findAll().size());
         assertTrue(bank.findAll().contains(extra));
     }
     @Test void aFileChangedOutsideTheGameIsDetectedAndCanBeRestored() throws Exception {
@@ -145,8 +148,8 @@ class AdminSecurityTest {
         assertTrue(assertThrows(QuestionDataException.class, () -> QuestionCatalog.at(file)).getMessage().contains("changed outside"));
         Files.writeString(file, "1\tEASY\tplain text?\ta\tb\tc\td\t0\n");
         assertThrows(QuestionDataException.class, () -> QuestionCatalog.at(file));
-        assertEquals(30, QuestionCatalog.restoreBuiltIn(file).findAll().size());
-        assertEquals(30, QuestionCatalog.at(file).findAll().size());
+        assertEquals(N, QuestionCatalog.restoreBuiltIn(file).findAll().size());
+        assertEquals(N, QuestionCatalog.at(file).findAll().size());
     }
 
     // ------------------------------------------------------------------ protection proxy
@@ -162,16 +165,16 @@ class AdminSecurityTest {
         assertThrows(AdminAccessException.class, guarded::findAll);
         assertThrows(AdminAccessException.class, () -> guarded.add(Difficulty.EASY, "Q?", ANSWERS, 0));
         assertThrows(AdminAccessException.class, () -> guarded.delete("1"));
-        assertEquals(30, real.findAll().size(), "nothing changed");
+        assertEquals(N, real.findAll().size(), "nothing changed");
 
         current[0] = auth.setUp(pw("rhino2026"), pw("rhino2026"));
-        assertEquals(30, guarded.findAll().size());
+        assertEquals(N, guarded.findAll().size());
         Question q = guarded.add(Difficulty.EASY, "Q?", ANSWERS, 0);
         guarded.update(q.id(), Difficulty.EASY, "Q2?", ANSWERS, 1);
         guarded.delete(q.id());
         List<String> lines = Files.readAllLines(log);
         assertEquals("timestamp,action,question_id", lines.get(0));
-        assertTrue(lines.get(1).endsWith(",add,31") && lines.get(2).endsWith(",edit,31") && lines.get(3).endsWith(",delete,31"), lines.toString());
+        assertTrue(lines.get(1).endsWith(",add," + NEXT) && lines.get(2).endsWith(",edit," + NEXT) && lines.get(3).endsWith(",delete," + NEXT), lines.toString());
 
         clock.advance(AdminSession.IDLE_LIMIT);
         assertThrows(AdminAccessException.class, guarded::findAll, "an idle session is refused");

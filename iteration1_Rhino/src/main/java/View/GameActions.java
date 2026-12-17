@@ -39,4 +39,9 @@ public interface GameActions {
     default void deleteQuestion(String id) { }
     /** Replaces a damaged question file with the questions that ship with the game. */
     default void restoreQuestions() { }
+
+    /** Whether sound effects play. */
+    default boolean soundOn() { return false; }
+    /** Turns sound effects on or off. */
+    default void setSoundOn(boolean on) { }
 }

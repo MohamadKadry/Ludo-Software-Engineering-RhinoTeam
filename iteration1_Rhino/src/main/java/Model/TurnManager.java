@@ -26,12 +26,15 @@ public final class TurnManager {
     private boolean bonusRollNext, inBonusRoll, sixPendingAfterBonus;
     private List<PieceRef> surpriseTargets = List.of();
     private int surpriseSteps, surpriseRoll;
-    private boolean continueAfterTarget;
+    private int surpriseChooser;              // who picks the piece for "send an opponent back"
+    /** Opponents who got the UltraBoost extra turn from a surprise during someone else's turn: they get it when their turn starts. */
+    private final Set<Integer> ultraTurnOnStart = new HashSet<>();
+    /** Whether the player whose turn it is rolls again after the current move and everything it set off. */
+    private boolean turnAgain;
     // Question state
     private final QuestionService questions;  // null: question squares ask nothing (older tests)
     private Question question;
-    private int questionPiece;
-    private boolean continueAfterAnswer;
+    private int questionPiece, questionOwner;
     private GameSnapshot.AnswerOutcome lastAnswer;
 
     /** Standard dice only (Easy); kept for existing callers and tests. */
@@ -95,7 +98,7 @@ public final class TurnManager {
             inBonusRoll = false;
             if (!again) advance();
             return accept(what + ": no piece can move. "
-                + (again ? (bonus ? "The earlier 6 still grants another roll." : "The 6 still grants another roll.") : nextPrompt()));
+                + (again ? (result == 6 ? "The 6 still grants another roll." : "Another roll follows.") : nextPrompt()));
         }
         phase = TurnPhase.AWAITING_SELECTION;
         return accept(what + ". Choose a highlighted piece or its button.");
@@ -117,65 +120,77 @@ public final class TurnManager {
         if (!result.accepted()) return reject(result.message());
         phase = TurnPhase.READY_TO_ROLL; available = List.of();
         // A 6 on the step die gives another roll, also on the surprise UltraBoost roll (then with the level's own dice).
-        boolean again = lastRoll == 6 || (inBonusRoll && sixPendingAfterBonus);
+        turnAgain = lastRoll == 6 || (inBonusRoll && sixPendingAfterBonus);
         inBonusRoll = false;
-        String text = result.message();
         lastAnswer = null;
-        Difficulty level = questions == null ? null : movement.questionLevel(state, playerId, pieceId);
+        return resolveSquare(state.currentPlayerIndex(), pieceId, result.message());
+    }
+
+    /**
+     * The square a piece has just reached takes effect at once, however it got there (a roll, a question answer,
+     * a surprise moving it back): a question square asks its owner a question, a surprise square draws a surprise
+     * for its owner. Then the turn goes on, or waits for an answer or a chosen piece.
+     */
+    private MoveResult resolveSquare(int owner, int pieceId, String text) {
+        Player player = state.players().get(owner);
+        boolean mine = owner == state.currentPlayerIndex();
+        String who = player.name();
+        Difficulty level = questions == null ? null : movement.questionLevel(state, owner, pieceId);
         if (level != null) {
             question = questions.select(level);
-            questionPiece = pieceId;
-            continueAfterAnswer = again;
+            questionPiece = pieceId; questionOwner = owner;
             phase = TurnPhase.AWAITING_ANSWER;
             int n = Math.abs(QuestionEffect.steps(level, true));
-            return accept(text + " Question! A right answer moves the piece " + n + " forward, a wrong one " + n + " back.");
+            return accept(text + (mine ? " Question!" : " Question for " + who + "!") + " A right answer moves the piece "
+                + n + " forward, a wrong one " + n + " back.");
         }
-        if (movement.onSurprise(state, playerId, pieceId)) {
-            SurpriseOutcome outcome = surprises.draw();
-            lastSurprise = outcome;
-            text += " Surprise! " + state.currentPlayer().name() + " " + outcome.text() + ".";
-            switch (outcome) {
-                case TO_FINISH -> {
-                    Piece piece = state.currentPlayer().pieces().get(pieceId);
-                    piece.setProgress(state.board().finishProgress(state.currentPlayer().color()));
-                    state.recordFinisher(state.currentPlayer());
-                }
-                case TO_CASTLE -> state.currentPlayer().pieces().get(pieceId).setProgress(-1);
-                case BACK_THREE -> {
-                    int moved = movement.moveBack(state, playerId, pieceId, 3);
-                    if (moved < 3) text += moved == 0 ? " It cannot move back." : " It could only move back " + moved + ".";
-                }
-                case LOSE_NEXT_TURN -> {
-                    // The extra roll from a 6 is cancelled AND the player's next regular turn is skipped.
-                    if (again) { again = false; text += " The 6 bonus roll is cancelled too."; }
-                    losesNextTurn.add(state.currentPlayerIndex());
-                }
-                case EXTRA_ULTRA_TURN -> {
-                    bonusRollNext = true; sixPendingAfterBonus = again; again = true;
-                }
-                case OPPONENT_BACK -> {
-                    surpriseRoll = surpriseDie.roll();
-                    if (surpriseRoll < 1 || surpriseRoll > 6) throw new IllegalStateException("The standard die must be 1-6.");
-                    surpriseSteps = (surpriseRoll + 1) / 2;   // half the roll, rounded up
-                    surpriseTargets = opponentTargets();
-                    if (surpriseTargets.isEmpty()) {
-                        text += " " + state.currentPlayer().name() + " rolled " + surpriseRoll + ", but no opponent piece can be sent back.";
-                    } else {
-                        continueAfterTarget = again;
-                        phase = TurnPhase.AWAITING_SURPRISE_TARGET;
-                        return accept(text + " " + state.currentPlayer().name() + " rolled " + surpriseRoll
-                            + ": choose an opponent's piece to send back " + surpriseSteps + (surpriseSteps == 1 ? " square." : " squares."));
-                    }
+        if (!movement.onSurprise(state, owner, pieceId)) return finishMove(text, turnAgain);
+        SurpriseOutcome outcome = surprises.draw();
+        lastSurprise = outcome;
+        text += " Surprise! " + who + " " + outcome.text() + ".";
+        Piece piece = player.pieces().get(pieceId);
+        switch (outcome) {
+            case TO_FINISH -> {
+                piece.setProgress(state.board().finishProgress(player.color()));
+                state.recordFinisher(player);
+            }
+            case TO_CASTLE -> piece.setProgress(-1);
+            case BACK_THREE -> {
+                int moved = movement.moveBack(state, owner, pieceId, 3);
+                if (moved < 3) text += moved == 0 ? " It cannot move back." : " It could only move back " + moved + ".";
+                if (moved > 0) return resolveSquare(owner, pieceId, text);
+            }
+            case LOSE_NEXT_TURN -> {
+                // Teacher's answer (forum, 5/12): after a 6 only the extra roll is lost; the next turn is played normally.
+                if (mine && turnAgain) { turnAgain = false; text += " Only the extra roll from the 6 is lost."; }
+                else losesNextTurn.add(owner);
+            }
+            case EXTRA_ULTRA_TURN -> {
+                if (mine) { bonusRollNext = true; sixPendingAfterBonus = turnAgain; turnAgain = true; }
+                else { ultraTurnOnStart.add(owner); text += " " + who + " gets it at the start of their next turn."; }
+            }
+            case OPPONENT_BACK -> {
+                surpriseRoll = surpriseDie.roll();
+                if (surpriseRoll < 1 || surpriseRoll > 6) throw new IllegalStateException("The standard die must be 1-6.");
+                surpriseSteps = (surpriseRoll + 1) / 2;   // half the roll, rounded up
+                surpriseChooser = owner;
+                surpriseTargets = opponentTargets(owner);
+                if (surpriseTargets.isEmpty()) {
+                    text += " " + who + " rolled " + surpriseRoll + ", but no opponent piece can be sent back.";
+                } else {
+                    phase = TurnPhase.AWAITING_SURPRISE_TARGET;
+                    return accept(text + " " + who + " rolled " + surpriseRoll
+                        + ": choose an opponent's piece to send back " + surpriseSteps + (surpriseSteps == 1 ? " square." : " squares."));
                 }
             }
         }
-        return finishMove(text, again);
+        return finishMove(text, turnAgain);
     }
 
     /**
      * Answers the open question (V2 "Questions"): right moves the piece forward 1/2/3 squares by level,
-     * wrong moves it back as many. The effect is applied once; landing there does not ask another question.
-     * Any 6 rolled before still gives another roll.
+     * wrong moves it back as many. The square it reaches then takes effect too (ANSWERS: a question move can
+     * capture and can set off another special square). Any 6 rolled before still gives another roll.
      */
     public MoveResult answer(String questionId, int answerIndex) {
         if (phase != TurnPhase.AWAITING_ANSWER || question == null) return reject("There is no question to answer.");
@@ -183,28 +198,31 @@ public final class TurnManager {
         if (answerIndex < 0 || answerIndex > 3) return reject("Choose one of the four answers.");
         boolean correct = question.isCorrect(answerIndex);
         int steps = Math.abs(QuestionEffect.steps(question.difficulty(), correct));
-        int player = state.currentPlayerIndex();
+        int player = questionOwner;
         int moved = correct ? movement.moveForward(state, player, questionPiece, steps)
             : movement.moveBack(state, player, questionPiece, steps);
         lastAnswer = new GameSnapshot.AnswerOutcome(player, question.id(), correct, correct ? moved : -moved);
-        String who = state.currentPlayer().name();
+        String who = state.players().get(player).name();
         String text = (correct ? "Right! " + who + "'s piece moves forward " : "Wrong. " + who + "'s piece goes back ")
             + moved + (moved == 1 ? " square." : " squares.")
             + (moved < steps ? (correct ? " A Double Block or the finish stopped it." : " A Double Block or the start square stopped it.") : "")
             + (correct ? "" : " The right answer was: " + question.options().get(question.correctIndex()) + ".");
         question = null;
         phase = TurnPhase.READY_TO_ROLL;
-        return finishMove(text, continueAfterAnswer);
+        return moved > 0 ? resolveSquare(player, questionPiece, text) : finishMove(text, turnAgain);
     }
 
-    /** Pieces of other players that are on the board and can still go back (not in a castle, on a start square or finished). */
-    private List<PieceRef> opponentTargets() {
+    /**
+     * Pieces of the chooser's opponents that can still go back: on the shared route past their start square.
+     * Not in a castle, not on the home path (ANSWERS: a piece there never goes back out to the shared route), not finished.
+     */
+    private List<PieceRef> opponentTargets(int chooser) {
         List<PieceRef> targets = new ArrayList<>();
         for (Player p : state.players()) {
-            if (p.id() == state.currentPlayerIndex() || state.hasRank(p)) continue;
-            int finish = state.board().finishProgress(p.color());
+            if (p.id() == chooser || state.hasRank(p)) continue;
+            int shared = state.board().sharedLength(p.color());
             for (Piece piece : p.pieces())
-                if (!piece.inCastle() && piece.progress() > 0 && piece.progress() < finish) targets.add(new PieceRef(p.id(), piece.id()));
+                if (!piece.inCastle() && piece.progress() > 0 && piece.progress() < shared) targets.add(new PieceRef(p.id(), piece.id()));
         }
         return List.copyOf(targets);
     }
@@ -218,7 +236,7 @@ public final class TurnManager {
             + (moved < surpriseSteps ? " A Double Block or the start square stopped it." : "");
         surpriseTargets = List.of();
         phase = TurnPhase.READY_TO_ROLL;
-        return finishMove(text, continueAfterTarget);
+        return moved > 0 ? resolveSquare(playerId, pieceId, text) : finishMove(text, turnAgain);
     }
 
     private MoveResult finishMove(String text, boolean again) {
@@ -246,6 +264,10 @@ public final class TurnManager {
             state.advancePlayer();
         }
         skippedNote = skipped.toString();
+        if (!state.finished() && ultraTurnOnStart.remove(state.currentPlayerIndex())) {
+            // the UltraBoost extra turn won during another player's turn: one UltraBoost roll, then the regular roll
+            bonusRollNext = true; sixPendingAfterBonus = true;
+        }
     }
     private String skippedNote = "";
 

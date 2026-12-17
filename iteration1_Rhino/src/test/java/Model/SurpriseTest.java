@@ -151,18 +151,16 @@ class SurpriseTest {
         assertEquals(0, t.snapshot().currentPlayer(), "only one turn is lost");
     }
 
-    @Test void loseNextTurnAfterASixCancelsTheBonusRollAndSkipsTheNextTurnToo() {
+    @Test void loseNextTurnAfterASixLosesOnlyTheExtraRoll() {
+        // Teacher (forum, 5/12): after a 6 only the extra roll is lost; the next turn is played normally.
         Scene s = new Scene(); s.green(0).setProgress(s.surprise - 6); s.blue(0).setProgress(5);
         TurnManager t = s.turns(SurpriseOutcome.LOSE_NEXT_TURN, 1, 6, 1, 1, 1);
         t.roll(); MoveResult r = t.selectPiece(0, 0);
-        assertEquals(1, t.snapshot().currentPlayer(), "the 6 bonus roll is cancelled: " + r.message());
-        assertTrue(r.message().contains("cancelled"), r.message());
-        assertEquals(List.of(0), t.snapshot().losesNextTurn(), "and Green's next regular turn is lost as well");
-        t.roll(); MoveResult blue = t.selectPiece(1, 0);
-        assertEquals(1, t.snapshot().currentPlayer(), "Green's next turn is skipped, so Blue plays again");
-        assertTrue(blue.message().contains("Green loses this turn"), blue.message());
+        assertEquals(1, t.snapshot().currentPlayer(), "the 6's extra roll is lost: " + r.message());
+        assertTrue(r.message().contains("Only the extra roll from the 6 is lost"), r.message());
+        assertEquals(List.of(), t.snapshot().losesNextTurn(), "the next turn is not lost");
         t.roll(); t.selectPiece(1, 0);
-        assertEquals(0, t.snapshot().currentPlayer(), "after that Green plays again");
+        assertEquals(0, t.snapshot().currentPlayer(), "Green plays its next turn normally");
     }
 
     @Test void extraTurnUsesUltraBoostRightAway() {
