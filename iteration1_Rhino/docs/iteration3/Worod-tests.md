@@ -1,4 +1,4 @@
-# Iteration 3 – White-box tests (T101) – Worod
+# Iteration 3 – Tests – Worod (T101 white-box, T102 black-box)
 
 Feature under test: **game setup screen** (`View.SetupPanel`, branch `iteration3/worod`)
 
@@ -136,3 +136,123 @@ Not covered by this test: (2,6).
 Actual result when run (15/12/2026): `false` – **Pass**.
 
 **vii. Developer:** Worod
+
+---
+---
+
+# Black-box tests (T102) – Worod
+
+Feature under test: **creating a new game from the setup data** (number of players, names, colours, difficulty).
+In a black-box test we do not look at the code. We only use the requirement: what goes in and what must come out.
+Requirements are taken word for word from the team SRS (`SRS_Rhino`, IEEE 830 format).
+Tested through the game-creation call `GameFactory.create(players, difficulty, random)`, which the setup screen uses when the user presses the create button. Errors are shown on the setup screen.
+
+---
+
+## Black-box test 1
+
+**i. Test ID:** BB-W1
+
+**ii. Short description:**
+Check that a game cannot be created with fewer than 2 players. The game must not start, and the user must get a clear error message.
+
+**iii. Chosen requirement (full wording):**
+Source: team SRS (`SRS_Rhino`), section 3.2.1 Game Setup and Board Creation.
+
+> **FR-SET-01:** "The system shall support 2-4 human players taking turns on one computer. Importance 3: Defines participation. [P1, P4; Q21, Q102]"
+>
+> Related: **FR-UI-02:** "Setup shall collect participant count, names, distinct colors and difficulty, displaying validation errors before board creation. Importance 3: Prevents invalid game setup. [P6; FR-SET-01, FR-SET-02, FR-SET-02a, FR-SET-03]"
+
+What this means for the test: a game is created only with 2, 3 or 4 players. Any other number is rejected before the board is created, and the error "Choose between 2 and 4 players." is shown.
+
+**iv. Equivalence classes:**
+
+| Input | Class ID | Equivalence class | Valid / Invalid | Example value |
+|---|---|---|---|---|
+| Number of players | EC1 | less than 2 (0 or 1) | Invalid | 1 |
+| Number of players | EC2 | 2 to 4 | Valid | 3 |
+| Number of players | EC3 | more than 4 | Invalid | 5 |
+| Each player's name | EC4 | not empty and not only spaces | Valid | "Worod" |
+| Each player's colour | EC5 | different from the other players' colours | Valid | Green |
+| Difficulty | EC6 | Easy, Medium or Hard | Valid | Easy |
+
+**v. Test case**
+
+1. **Input:**
+   - Number of players: **1**
+   - Player 1: name **"Worod"**, colour **Green**
+   - Difficulty: **Easy**
+2. **Expected output:**
+   - The game is **not created**. The game screen does not open.
+   - The message **"Choose between 2 and 4 players."** is shown.
+3. **Equivalence class of each input value:**
+
+| Input value | Belongs to |
+|---|---|
+| Number of players = 1 | **EC1** (invalid) |
+| Name = "Worod" | EC4 (valid) |
+| Colour = Green | EC5 (valid) |
+| Difficulty = Easy | EC6 (valid) |
+
+Only one input value is in an invalid class (EC1), so if the test fails we know exactly which rule is broken.
+
+Actual result when run (16/12/2026): game not created, message "Choose between 2 and 4 players." – **Pass**.
+
+**vi. Developer:** Worod
+
+---
+
+## Black-box test 2
+
+**i. Test ID:** BB-W2
+
+**ii. Short description:**
+Check that a game cannot be created when one of the players has a name made only of spaces. The game must not start, and the message must say which player has no name.
+
+**iii. Chosen requirement (full wording):**
+Source: team SRS (`SRS_Rhino`), section 3.2.1 Game Setup and Board Creation.
+
+> **FR-SET-02:** "The system shall require each player to enter a name or nickname; blank or whitespace-only entries shall be rejected. Importance 3: Validates player identity. [P6; T]"
+>
+> Related: **FR-UI-02:** "Setup shall collect participant count, names, distinct colors and difficulty, displaying validation errors before board creation."
+
+What this means for the test: a name that is empty or made only of spaces is rejected before the board is created, and the error "Player N needs a name. Spaces alone are not a name." is shown.
+
+**iv. Equivalence classes:**
+
+| Input | Class ID | Equivalence class | Valid / Invalid | Example value |
+|---|---|---|---|---|
+| Player name | EC7 | contains at least one character that is not a space | Valid | "Shadi" |
+| Player name | EC8 | empty text | Invalid | "" |
+| Player name | EC9 | only spaces | Invalid | "   " |
+| Number of players | EC2 | 2 to 4 | Valid | 3 |
+| Each player's colour | EC5 | different from the other players' colours | Valid | Red |
+| Difficulty | EC6 | Easy, Medium or Hard | Valid | Easy |
+
+**v. Test case**
+
+1. **Input:**
+   - Number of players: **3**
+   - Player 1: name **"Worod"**, colour **Green**
+   - Player 2: name **"   "** (three spaces), colour **Blue**
+   - Player 3: name **"Shadi"**, colour **Red**
+   - Difficulty: **Easy**
+2. **Expected output:**
+   - The game is **not created**. The game screen does not open.
+   - The message **"Player 2 needs a name. Spaces alone are not a name."** is shown.
+3. **Equivalence class of each input value:**
+
+| Input value | Belongs to |
+|---|---|
+| Number of players = 3 | EC2 (valid) |
+| Player 1 name = "Worod" | EC7 (valid) |
+| Player 2 name = "   " | **EC9** (invalid) |
+| Player 3 name = "Shadi" | EC7 (valid) |
+| Colours = Green, Blue, Red | EC5 (valid) |
+| Difficulty = Easy | EC6 (valid) |
+
+Only one input value is in an invalid class (EC9).
+
+Actual result when run (16/12/2026): game not created, message "Player 2 needs a name. Spaces alone are not a name." – **Pass**.
+
+**vi. Developer:** Worod
