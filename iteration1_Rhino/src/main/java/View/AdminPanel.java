@@ -125,8 +125,10 @@ public final class AdminPanel extends JPanel {
         delete.addActionListener(e -> {
             if (editing == null)
                 return;
-                        Difficulty level = all.stream().filter(q -> q.id().equals(editing)).map(Question::difficulty).findFirst().orElse(null);
-            if (level != null && all.stream().filter(q -> q.difficulty() == level).count() <= QuestionCatalog.MINIMUM_PER_LEVEL) {
+            Difficulty level = all.stream().filter(q -> q.id().equals(editing)).map(Question::difficulty).findFirst()
+                    .orElse(null);
+            if (level != null
+                    && all.stream().filter(q -> q.difficulty() == level).count() <= QuestionCatalog.MINIMUM_PER_LEVEL) {
                 MainWindow.of(this).choose("Cannot delete", "Question #" + editing + " cannot be deleted",
                         MainWindow.text(level + " needs at least " + QuestionCatalog.MINIMUM_PER_LEVEL
                                 + " questions, so none can be deleted. Add one first."),
