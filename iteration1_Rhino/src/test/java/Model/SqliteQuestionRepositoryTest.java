@@ -317,5 +317,37 @@ void repeatedInitializationPreservesData() {
         assertEquals((long) actual.size(), uniqueIds);
     }
 }
+@Test
+void restoresTamperedQuestionData() throws Exception {
+    Path db = tempDir.resolve("questions.db");
+
+    SqliteQuestionRepository repo =
+            SqliteQuestionRepository.at(db);
+
+    List<Question> expected = repo.findAll();
+
+    try (var connection =
+            java.sql.DriverManager.getConnection(
+                    "jdbc:sqlite:" + db);
+         var statement = connection.prepareStatement(
+                 "UPDATE questions SET encrypted_content = ? WHERE id = ?")) {
+
+        statement.setBytes(1, new byte[]{1, 2, 3});
+        statement.setString(2, expected.get(0).id());
+
+        assertEquals(1, statement.executeUpdate());
+    }
+
+    assertThrows(QuestionDataException.class,
+            () -> SqliteQuestionRepository.at(db));
+
+    SqliteQuestionRepository restored =
+            SqliteQuestionRepository.restoreBuiltIn(db);
+
+    assertEquals(expected, restored.findAll());
+
+    assertEquals(expected,
+            SqliteQuestionRepository.at(db).findAll());
+}
 
 }
