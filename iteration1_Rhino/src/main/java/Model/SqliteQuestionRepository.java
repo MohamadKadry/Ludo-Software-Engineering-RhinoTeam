@@ -259,7 +259,18 @@ public final class SqliteQuestionRepository
         return new QuestionDataException(
                 "Question database error: " + e.getMessage());
     }
+public static SqliteQuestionRepository restoreBuiltIn(Path file) {
+    SqliteQuestionRepository repository =
+            new SqliteQuestionRepository(file);
 
+    if (!Files.isRegularFile(repository.file)) {
+        throw new QuestionDataException(
+                "Question database does not exist.");
+    }
+
+    repository.restoreBuiltIn();
+    return repository;
+}
 public synchronized void restoreBuiltIn() {
     try (Connection connection = connect()) {
         connection.setAutoCommit(false);
