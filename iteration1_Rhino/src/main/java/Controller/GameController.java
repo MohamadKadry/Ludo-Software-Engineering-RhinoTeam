@@ -16,7 +16,7 @@ public final class GameController implements GameActions {
     private final AdminAuth auth;
     private final java.nio.file.Path questionFile;   // null: questions kept in memory (tests)
     private final java.nio.file.Path adminLog;
-    private QuestionCatalog catalog;
+    private QuestionRepository catalog;
     private AdminSession session;
     private QuestionRepository questions;   // the protection proxy in front of the catalog
     private TurnManager turns;
@@ -29,7 +29,7 @@ public final class GameController implements GameActions {
     /** The real game: random dice, history kept in data/history.csv next to the JAR. */
     public GameController() {
         this(RandomDie::new, RandomDie::new, HistoryStore.atDefaultLocation(), AdminAuth.atDefaultLocation(),
-            DataFolder.file("questions.dat"), DataFolder.file("admin-log.csv"));
+            DataFolder.file("questions.db"), DataFolder.file("admin-log.csv"));
         sounds = Sounds.system();
     }
     /** For tests: the given step die, random Boost dice, history in memory only. */
@@ -188,14 +188,35 @@ public void newGame() {
         catch (RuntimeException e) { window.adminMessage(e.getMessage(), true); }
     }
 
-    @Override public void restoreQuestions() {
-        if (!adminIn()) { questionManagement(); return; }
-        try {
-            catalog = questionFile == null ? QuestionCatalog.inMemory(QuestionCatalog.builtIn()) : QuestionCatalog.restoreBuiltIn(questionFile);
-            questions = null;
-            openAdmin("The built-in questions were restored.");
-        } catch (RuntimeException e) { window.adminMessage(e.getMessage(), true); }
+@Override
+public void restoreQuestions() {
+    if (!adminIn()) {
+        questionManagement();
+        return;
     }
+
+    try {
+        if (questionFile == null) {
+            catalog = QuestionCatalog.inMemory(
+                    QuestionCatalog.builtIn());
+
+        } else if (questionFile.toString().endsWith(".db")) {
+            var sqlite = SqliteQuestionRepository.at(questionFile);
+            sqlite.restoreBuiltIn();
+            catalog = sqlite;
+
+        } else {
+            catalog = QuestionCatalog.restoreBuiltIn(questionFile);
+        }
+
+        questions = null;
+
+        openAdmin("The built-in questions were restored.");
+
+    } catch (RuntimeException e) {
+        window.adminMessage(e.getMessage(), true);
+    }
+}
 
     /** Opens the bank behind the proxy the first time it is needed. Shows a problem instead of failing. */
     private boolean guard() {
@@ -211,16 +232,27 @@ public void newGame() {
         return true;
     }
 
-    private QuestionCatalog openCatalog() {
-        return questionFile == null ? QuestionCatalog.inMemory(QuestionCatalog.builtIn()) : QuestionCatalog.at(questionFile);
+   private QuestionRepository openCatalog() {
+    if (questionFile == null) {
+        return QuestionCatalog.inMemory(
+                QuestionCatalog.builtIn());
     }
+
+    if (questionFile.toString().endsWith(".db")) {
+        return SqliteQuestionRepository.at(questionFile);
+    }
+
+    return QuestionCatalog.at(questionFile);
+}
 
     private void openAdmin(String message) { openAdmin(message, null); }
     private void openAdmin(String message, String select) {
         if (!guard()) return;
         try {
             List<Question> all = questions.findAll();
-            String where = catalog.location().map(Object::toString).orElse(null);
+            String where = questionFile == null
+        ? null
+        : questionFile.toAbsolutePath().toString();
             window.showAdmin(all, where, message, false, false);
             if (select != null) window.selectQuestion(select);
         } catch (AdminAccessException e) { adminCheckDenied(e); }
@@ -233,8 +265,16 @@ public void newGame() {
     }
 
     /** The question bank the game should draw questions from (the admin's edited bank when it can be read). */
-    QuestionBank questionBank() {
-        try { if (catalog == null) catalog = openCatalog(); return catalog.bank(); }
-        catch (RuntimeException e) { return new QuestionBank(QuestionCatalog.builtIn()); }
+QuestionBank questionBank() {
+    try {
+        if (catalog == null) {
+            catalog = openCatalog();
+        }
+
+        return new QuestionBank(catalog.findAll());
+
+    } catch (RuntimeException e) {
+        return new QuestionBank(QuestionCatalog.builtIn());
     }
+}
 }
