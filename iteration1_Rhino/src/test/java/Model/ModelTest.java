@@ -42,9 +42,13 @@ class ModelTest {
         assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec("A", null), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
         assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec("A", PlayerColor.BLUE), new PlayerSpec("B", PlayerColor.BLUE)), Difficulty.EASY, new Random()));
     }
-    @Test void stripsNamesAndAcceptsUnicodeAndDuplicateNicknames() {
-        var s = GameFactory.create(List.of(new PlayerSpec("  محمد  ", PlayerColor.GREEN), new PlayerSpec("محمد", PlayerColor.RED)), Difficulty.EASY, new Random());
-        assertEquals("محمد", s.players().get(0).name()); assertEquals("محمد", s.players().get(1).name());
+    @Test void stripsSpacesAroundNames() {
+        var s = GameFactory.create(List.of(new PlayerSpec("  Mohamad  ", PlayerColor.GREEN), new PlayerSpec("Worod", PlayerColor.RED)), Difficulty.EASY, new Random());
+        assertEquals("Mohamad", s.players().get(0).name()); assertEquals("Worod", s.players().get(1).name());
+    }
+    @Test void rejectsTheSameNameTwiceIgnoringCaseAndSpaces() {
+        var e = assertThrows(IllegalArgumentException.class, () -> GameFactory.create(List.of(new PlayerSpec("Worod", PlayerColor.GREEN), new PlayerSpec("Shadi", PlayerColor.BLUE), new PlayerSpec("  worod ", PlayerColor.RED)), Difficulty.EASY, new Random()));
+        assertEquals("Player 3 has the same name as Player 1. Each player needs a different name.", e.getMessage());
     }
     @Test void rejectsUnavailableDifficultyAndNullSetup() {
         for (Difficulty d : new Difficulty[]{Difficulty.MEDIUM, Difficulty.HARD, null})
