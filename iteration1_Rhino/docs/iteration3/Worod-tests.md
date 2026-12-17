@@ -11,7 +11,7 @@ Feature under test: **game setup screen** (`View.SetupPanel`, branch `iteration3
 **ii. Short description:**
 When the setup data is invalid, `showError` writes the error message at the bottom of the setup screen. If the message names a player ("Player N …") and N is between 1 and 4, it also marks that player's row as invalid and moves the keyboard focus to that player's name field.
 
-**iii. Code tested:** `SetupPanel.showError(String message)`, lines 313–322 (node numbers in `/* */`)
+**iii. Code tested:** `SetupPanel.showError(String message)`, lines 317–326 (node numbers in `/* */`)
 
 ```java
 private static final Pattern PLAYER = Pattern.compile("Player (\\d)");
@@ -82,7 +82,7 @@ Actual result when run (15/12/2026): as expected – **Pass**.
 **ii. Short description:**
 Each player must have a different colour. `isFree` checks whether a colour is still free for a given seat: it goes over the active players, skips the asking seat, and returns `false` as soon as another active player already has that colour; otherwise it returns `true`.
 
-**iii. Code tested:** `SetupPanel.isFree(PlayerColor color, int seat)`, lines 255–259 (node numbers in `/* */`)
+**iii. Code tested:** `SetupPanel.isFree(PlayerColor color, int seat)`, lines 259–263 (node numbers in `/* */`)
 
 ```java
 private boolean isFree(PlayerColor color, int seat) {
@@ -263,9 +263,9 @@ Actual result when run (16/12/2026): game not created, message "Player 2 needs a
 # JUnit unit tests (T103) – Worod
 
 **Class under test:** `View.SetupPanel` (the game setup screen)
-**Test code:** `src/test/java/View/SetupPanelTest.java` – 13 tests
+**Test code:** `src/test/java/View/SetupPanelTest.java` – 14 tests
 **How the tests work:** each test opens a new setup screen with a fake controller (`RecordingActions`) that only records what the screen asks for. The tests click buttons and type in fields by their component names, the same way a player uses the screen. No window is opened, so the tests also run without a screen.
-**Run on:** 17/12/2026 – `SetupPanelTest` 13/13 pass (with and without a screen); full project suite 307/307 pass.
+**Run on:** 17/12/2026 – `SetupPanelTest` 14/14 pass (with and without a screen); full project suite 308/308 pass.
 
 | Test ID | Description | Expected value | Actual value | Result | Developer |
 |---|---|---|---|---|---|
@@ -282,5 +282,6 @@ Actual result when run (16/12/2026): game not created, message "Player 2 needs a
 | TU-W11 | `showError("Player 9 is not at the table.")` (WB-W1 edge (7,9) False) | No exception; no seat marked | As expected | Pass | Worod |
 | TU-W12 | `showError` about Player 1, then `clearError()` | Footer empty; Player 1's seat error hidden | As expected | Pass | Worod |
 | TU-W13 | Click "Main menu" on the setup screen | Controller gets mainMenu only (no game started) | mainMenu only | Pass | Worod |
+| TU-W14 | Player 2 picks Blue (Player 3's default), then click "3" players (T82 finding 5) | Player 2 keeps Blue; 3 different colours | Blue; 3 different colours | Pass | Worod |
 
 TU-W9, TU-W10 and TU-W11 together cover the branches (5,6), (5,9), (7,8) and (7,9) of WB-W1 (`showError`); TU-W6 and TU-W7 cover a taken colour and a free colour in WB-W2 (`isFree`).

@@ -39,6 +39,7 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    private int seatedBefore = 0;   // how many seats were playing before the count last changed
     private final JLabel error = Theme.label(" ", 14f, Fonts.Weight.MEDIUM, ERROR_SOFT);
     private final JLabel seated = Theme.label(" ", 14f, Fonts.Weight.REGULAR, SAND_LIGHT);
     private final JLabel levelTag = Theme.label(" ", 12f, Fonts.Weight.SEMIBOLD, SAND);
@@ -245,7 +246,10 @@ public final class SetupPanel extends JPanel {
             stations.get(i).repaint();
             markSeat(i, null);
         }
-        for (int i = 0; i < 4; i++) if (i < n && !isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        // Players who were already seated keep their colour; a newly added seat takes a free one.
+        for (int i = seatedBefore; i < n; i++) if (!isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        for (int i = 0; i < n; i++) if (!isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        seatedBefore = n;
         refreshSwatches();
         error.setText(" ");
         updateSummary();

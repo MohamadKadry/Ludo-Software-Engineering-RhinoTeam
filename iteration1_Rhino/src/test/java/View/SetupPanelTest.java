@@ -175,6 +175,15 @@ class SetupPanelTest {
         assertFalse(seatError(0).isVisible());
     }
 
+    /** TU-W14 – T82 finding 5: adding a player must not take the colour of a player who already chose. */
+    @Test void addingAPlayerKeepsTheColoursAlreadyChosen() throws Exception {
+        edt(() -> button("playerColor1_BLUE").doClick());   // Player 2 picks Blue (Player 3's default)
+        edt(() -> button("playerCount3").doClick());
+        List<PlayerSpec> s = specs();
+        assertEquals(PlayerColor.BLUE, s.get(1).color(), "Player 2 keeps Blue");
+        assertEquals(3, s.stream().map(PlayerSpec::color).distinct().count(), "three different colours");
+    }
+
     /** TU-W13 */
     @Test void mainMenuButtonGoesBackWithoutStartingAGame() throws Exception {
         edt(() -> button("setupBack").doClick());
