@@ -32,8 +32,10 @@ class QuestionUiTest {
                     if (cont.isEnabled()) {
                         String shown = "";
                         for (Component c : all(d.getContentPane()))
-                            if (c instanceof JLabel l) { String t = l.getText().replaceAll("<[^>]*>", ""); if (t.startsWith("Right!") || t.startsWith("Wrong.")) shown = t; }
-                        if (!shown.isEmpty()) lastFeedback = shown;
+                            if (c instanceof JLabel || c instanceof javax.swing.text.JTextComponent) {
+                                String t = (c instanceof JLabel l ? l.getText() : ((javax.swing.text.JTextComponent) c).getText()).replaceAll("<[^>]*>", "");
+                                if (t.startsWith("Right!") || t.startsWith("Wrong.")) shown = t;
+                            }                        if (!shown.isEmpty()) lastFeedback = shown;
                         if (shown.startsWith("Wrong.")) wrongShown++;
                         cont.doClick();
                     } else {
