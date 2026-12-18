@@ -197,7 +197,9 @@ public void display(GameSnapshot snapshot) {
 
         timer.stop();
 
-        showMatchComplete(snapshot);
+        // Open the window after every observer has heard the news, so the win sound plays with it
+        // (a modal window opened here would hold the other observers, the sound included, until it closes).
+        SwingUtilities.invokeLater(() -> showMatchComplete(snapshot));
     }
 }
     public void updateClock(long seconds) { game.updateClock(seconds); }
@@ -276,53 +278,11 @@ public void clearQuestion() {
     questionPanel.clearQuestion();
 }
 private void showMatchComplete(GameSnapshot snapshot) {
-
-    StringBuilder results = new StringBuilder();
-
-    results.append("Match Complete!\n\n");
-    results.append("FINAL RANKING\n\n");
-
-    int position = 1;
-
-    for (int playerId : snapshot.ranking()) {
-
-        for (GameSnapshot.PlayerView player
-                : snapshot.players()) {
-
-            if (player.id() == playerId) {
-
-                results.append(position)
-                       .append(". ")
-                       .append(player.name())
-                       .append("\n");
-
-                position++;
-                break;
-            }
-        }
-    }
-
-    JPanel ranking = Theme.column();
-    ranking.add(Theme.label("FINAL RANKING", 11.5f, Fonts.Weight.SEMIBOLD, Theme.BRASS_LIGHT));
-    ranking.add(Box.createVerticalStrut(8));
-    int place = 1;
-    for (int playerId : snapshot.ranking()) {
-        for (GameSnapshot.PlayerView player : snapshot.players()) {
-            if (player.id() != playerId) continue;
-            JLabel line = Theme.label(place + ".  " + Bidi.isolate(player.name()), place == 1 ? 18f : 15f,
-                place == 1 ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, place == 1 ? Theme.TEXT : Theme.MUTED);
-            line.setIcon(new ColourDot(Theme.piece(player.color())));
-            line.setIconTextGap(10);
-            line.setBorder(new EmptyBorder(3, 0, 3, 0));
-            ranking.add(line);
-            place++;
-        }
-    }
-    int choice = choose("Match Complete", "Match complete!", ranking, new String[]{"View board", "New game"}, 1) == 1 ? 0 : 1;
-
-    if (choice == 0) {
+    // Podium, a compliment for every player, match time and confetti; the fanfare is the WIN sound.
+    MatchCelebration celebration = new MatchCelebration(snapshot);
+    String heading = MatchCelebration.headline(MatchCelebration.places(snapshot.players(), snapshot.ranking()));
+    if (choose("Match Complete", heading, celebration, new String[]{"View board", "New game"}, 1) == 1)
         actions.newGame();
-    }
 }
 
     /** A wrapped paragraph for dialogs. */

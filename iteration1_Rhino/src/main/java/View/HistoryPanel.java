@@ -43,9 +43,12 @@ public final class HistoryPanel extends JPanel {
         JLabel title = Theme.label("GAME HISTORY", 12.5f, Fonts.Weight.MEDIUM, new Color(0xC9B07A));
         title.setHorizontalAlignment(SwingConstants.CENTER);
         header.add(title, BorderLayout.CENTER);
-        JButton back = Theme.button("historyBack", "Main menu", Theme.Kind.GHOST);
-        back.addActionListener(e -> actions.mainMenu());
-        header.add(back, BorderLayout.EAST);
+JButton back = Theme.button("historyBack", "Main menu", Theme.Kind.GHOST);
+
+back.setPreferredSize(new Dimension(160, 46));
+
+back.addActionListener(e -> actions.mainMenu());
+header.add(back, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         JPanel centre = new JPanel(new BorderLayout(0, 16)); centre.setOpaque(false);

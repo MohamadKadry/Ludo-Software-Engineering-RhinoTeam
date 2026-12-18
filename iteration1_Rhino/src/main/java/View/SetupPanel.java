@@ -39,6 +39,7 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    private int seatedBefore = 0;   // how many seats were playing before the count last changed
     private final JLabel error = Theme.label(" ", 14f, Fonts.Weight.MEDIUM, ERROR_SOFT);
     private final JLabel seated = Theme.label(" ", 14f, Fonts.Weight.REGULAR, SAND_LIGHT);
     private final JLabel levelTag = Theme.label(" ", 12f, Fonts.Weight.SEMIBOLD, SAND);
@@ -197,7 +198,16 @@ public final class SetupPanel extends JPanel {
         List<Swatch> row = new ArrayList<>();
         for (PlayerColor color : COLORS) {
             Swatch s = new Swatch(color, i);
-            s.addActionListener(e -> { chosen[i] = color; refreshSwatches(); stations.get(i).flash(); preview.repaint(); });
+            s.addActionListener(e -> {
+                if (chosen[i] == color) return;               // already this player's colour
+                int other = owner(color, i);                  // a colour another player has: the two swap
+                if (other >= 0) { chosen[other] = chosen[i]; stations.get(other).flash(); }
+                chosen[i] = color; refreshSwatches(); stations.get(i).flash(); preview.repaint();
+                notice(other >= 0
+                    ? "Colours swapped: Player " + (i + 1) + " is now " + color.label()
+                        + ", Player " + (other + 1) + " is now " + chosen[other].label() + "."
+                    : "Player " + (i + 1) + " is now " + color.label() + ".");
+            });
             row.add(s); group.add(s);
         }
         swatches.add(row);
@@ -245,7 +255,10 @@ public final class SetupPanel extends JPanel {
             stations.get(i).repaint();
             markSeat(i, null);
         }
-        for (int i = 0; i < 4; i++) if (i < n && !isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        // Players who were already seated keep their colour; a newly added seat takes a free one.
+        for (int i = seatedBefore; i < n; i++) if (!isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        for (int i = 0; i < n; i++) if (!isFree(chosen[i], i)) chosen[i] = firstFree(i);
+        seatedBefore = n;
         refreshSwatches();
         error.setText(" ");
         updateSummary();
@@ -272,9 +285,10 @@ public final class SetupPanel extends JPanel {
                 int by = active ? owner(s.color, i) : -1;
                 s.takenBy = by;
                 s.selected = chosen[i] == s.color;
-                s.setEnabled(active && by < 0);
+                s.setEnabled(active);                         // a taken colour can still be clicked to swap
                 s.getAccessibleContext().setAccessibleName(s.color.label()
-                    + (s.selected ? ", selected" : by >= 0 ? ", taken by player " + (by + 1) : ", available"));
+                    + (s.selected ? ", selected" : by >= 0 ? ", taken by player " + (by + 1) + ", click to swap" : ", available"));
+                s.setToolTipText(by >= 0 && !s.selected ? s.color.label() + " – Player " + (by + 1) + " has it. Click to swap colours." : s.color.label());
                 s.repaint();
             }
             colourNames.get(i).setText(active ? chosen[i].label().toUpperCase() : " ");
@@ -319,6 +333,13 @@ public final class SetupPanel extends JPanel {
             int seat = Integer.parseInt(m.group(1)) - 1;
             if (seat >= 0 && seat < 4) { markSeat(seat, message); names.get(seat).requestFocusInWindow(); }
         }
+    }
+
+    /** A short, neutral note in the footer (not an error), e.g. after a colour change. */
+    void notice(String message) {
+        Theme.setText(error, message, Fonts.Weight.MEDIUM, 14f);
+        error.setForeground(SAND_LIGHT);
+        error.setToolTipText(message);
     }
 
     public void clearError() {
@@ -436,7 +457,7 @@ public final class SetupPanel extends JPanel {
             g.setColor(on ? c : new Color(BRASS_LIGHT.getRed(), BRASS_LIGHT.getGreen(), BRASS_LIGHT.getBlue(), 70));
             g.setStroke(new BasicStroke(on ? 2f : 1f)); g.draw(tile);
             Composite before = g.getComposite();
-            if (!isEnabled()) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.32f));
+            if (!isEnabled() || takenBy >= 0) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, getModel().isRollover() && isEnabled() ? 0.6f : 0.32f));
             Shape jewel = SoldierPiece.jewel(color, 1 + s / 2, 1 + s / 2, s * 0.25);
             g.setColor(c); g.fill(jewel);
             g.setColor(on ? Color.WHITE : new Color(255, 255, 255, 110)); g.setStroke(new BasicStroke(1.4f)); g.draw(jewel);

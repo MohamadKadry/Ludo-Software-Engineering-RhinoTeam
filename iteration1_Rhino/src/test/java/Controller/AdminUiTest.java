@@ -97,10 +97,15 @@ class AdminUiTest {
         edt(() -> {
             assertTrue(((JLabel) main("adminStatus")).getText().contains("#" + NEXT + " deleted"));
             assertEquals(N, ((JTable) main("questionTable")).getRowCount());
-            ((JButton) main("adminLogout")).doClick();
-            assertTrue(main("newGame").isShowing());
             return null;
         });
+
+        // log out asks first (modal): answer "Log out"
+        Timer logout = new Timer(50, e -> { for (Window w : Window.getWindows()) if (w instanceof JDialog d && d.isShowing() && d.getName() != null && d.getName().startsWith("dialog_Confirm")) ((JButton) find(d.getContentPane(), "dialogOption1")).doClick(); });
+        logout.start();
+        edt(() -> { ((JButton) main("adminLogout")).doClick(); return null; });
+        logout.stop();
+        edt(() -> { assertTrue(main("newGame").isShowing()); return null; });
 
         // after logout the panel is closed and the actions are refused until the next login
         JDialog login = openLogin();
