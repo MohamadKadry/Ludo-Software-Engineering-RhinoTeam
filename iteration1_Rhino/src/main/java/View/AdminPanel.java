@@ -143,7 +143,7 @@ public final class AdminPanel extends JPanel {
         restore.addActionListener(e -> {
             if (MainWindow.of(this).choose("Restore questions", "Restore the built-in questions?",
                     MainWindow.text(
-                            "The damaged question file is replaced by the 30 questions that ship with the game. Questions added by admins are lost."),
+                            "The damaged question file is replaced by the built-in questions that ship with the game. Questions added by admins are lost."),
                     new String[] { "Cancel", "Restore" }, 1) == 1)
                 actions.restoreQuestions();
         });
