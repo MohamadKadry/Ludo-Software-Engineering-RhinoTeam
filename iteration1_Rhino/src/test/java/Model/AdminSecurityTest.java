@@ -132,11 +132,16 @@ class AdminSecurityTest {
     }
     @Test void eachLevelKeepsAtLeastTenQuestions() {
         QuestionCatalog bank = QuestionCatalog.inMemory(QuestionCatalog.builtIn());
-        assertTrue(assertThrows(IllegalArgumentException.class, () -> bank.delete("1")).getMessage().contains("at least 10"));
-        assertThrows(IllegalArgumentException.class, () -> bank.update("1", Difficulty.HARD, "Q?", ANSWERS, 0));
+        // bring Easy down to the minimum, whatever the size of the built-in bank
+        List<String> easy = bank.findAll().stream().filter(q -> q.difficulty() == Difficulty.EASY).map(Question::id).toList();
+        for (int i = 0; i < easy.size() - QuestionCatalog.MINIMUM_PER_LEVEL; i++) bank.delete(easy.get(i));
+        String last = easy.get(easy.size() - 1);
+        int left = bank.findAll().size();
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> bank.delete(last)).getMessage().contains("at least 10"));
+        assertThrows(IllegalArgumentException.class, () -> bank.update(last, Difficulty.HARD, "Q?", ANSWERS, 0));
         Question extra = bank.add(Difficulty.EASY, "Extra?", ANSWERS, 2);
-        bank.delete("1");   // now Easy has 10 left
-        assertEquals(N, bank.findAll().size());
+        bank.delete(last);   // now Easy has 10 left again
+        assertEquals(left, bank.findAll().size());
         assertTrue(bank.findAll().contains(extra));
     }
     @Test void aFileChangedOutsideTheGameIsDetectedAndCanBeRestored() throws Exception {
