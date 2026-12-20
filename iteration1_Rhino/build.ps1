@@ -26,7 +26,7 @@ $sources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src/main/java')
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
 $resources = Join-Path $projectRoot 'src/main/resources'
 if (Test-Path -LiteralPath $resources) { Get-ChildItem -LiteralPath $resources | Copy-Item -Destination $classes -Recurse -Force }
-$jarPath = Join-Path $projectRoot 'Rhino-iteration1.jar'
+$jarPath = Join-Path $projectRoot 'Rhino-iteration3.jar'
 $manifest = Join-Path $compilationRoot 'manifest.mf'
 
 $manifestContent = @"

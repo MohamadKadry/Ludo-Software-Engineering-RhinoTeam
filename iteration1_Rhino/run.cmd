@@ -2,12 +2,12 @@
 setlocal
 cd /d "%~dp0"
 if defined JAVA_HOME (
-  "%JAVA_HOME%\bin\java.exe" -jar "%~dp0Rhino-iteration1.jar"
+  "%JAVA_HOME%\bin\java.exe" -jar "%~dp0Rhino-iteration3.jar"
 ) else (
   if exist "%~dp0..\work\toolchains\jdk-19.0.2+7\bin\java.exe" (
-    "%~dp0..\work\toolchains\jdk-19.0.2+7\bin\java.exe" -jar "%~dp0Rhino-iteration1.jar"
+    "%~dp0..\work\toolchains\jdk-19.0.2+7\bin\java.exe" -jar "%~dp0Rhino-iteration3.jar"
   ) else (
-    java -jar "%~dp0Rhino-iteration1.jar"
+    java -jar "%~dp0Rhino-iteration3.jar"
   )
 )
 if errorlevel 1 (
