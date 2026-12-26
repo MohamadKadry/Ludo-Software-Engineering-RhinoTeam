@@ -22,7 +22,6 @@ public final class HistoryPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy"), TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final String[] COLUMNS = {"Game", "Date", "Started", "Level", "1st place", "2nd place", "3rd place", "4th place", "Duration"};
-    private static final Color ROW = new Color(0x15372A), ROW_ALT = new Color(0x123124), ROW_SELECTED = new Color(0x22513C), HEAD = new Color(0x0F2A1F);
 
     private final Model model = new Model();
     private final JTable table = new JTable(model);
@@ -40,7 +39,7 @@ public final class HistoryPanel extends JPanel {
         JPanel header = new JPanel(new BorderLayout()); header.setOpaque(false);
         header.setBorder(new EmptyBorder(14, 32, 6, 32));
         header.add(MainWindow.brand(12f, 18), BorderLayout.WEST);
-        JLabel title = Theme.label("GAME HISTORY", 12.5f, Fonts.Weight.MEDIUM, new Color(0xC9B07A));
+        JLabel title = Theme.label("GAME HISTORY", 12.5f, Fonts.Weight.MEDIUM, Theme.SAND);
         title.setHorizontalAlignment(SwingConstants.CENTER);
         header.add(title, BorderLayout.CENTER);
 JButton back = Theme.button("historyBack", "Main menu", Theme.Kind.GHOST);
@@ -48,7 +47,7 @@ JButton back = Theme.button("historyBack", "Main menu", Theme.Kind.GHOST);
 back.setPreferredSize(new Dimension(160, 46));
 
 back.addActionListener(e -> actions.mainMenu());
-header.add(back, BorderLayout.EAST);
+header.add(ThemeSwitch.withToggle(back), BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         JPanel centre = new JPanel(new BorderLayout(0, 16)); centre.setOpaque(false);
@@ -61,8 +60,8 @@ header.add(back, BorderLayout.EAST);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setName("historyScroll");
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE_SOFT));
-        scroll.getViewport().setBackground(ROW);
-        scroll.setBackground(ROW);
+        scroll.getViewport().setBackground(Theme.ROW);
+        scroll.setBackground(Theme.ROW);
         bodyPanel.setOpaque(false);
         bodyPanel.add(scroll, "table");
         bodyPanel.add(emptyState(actions), "empty");
@@ -111,14 +110,14 @@ header.add(back, BorderLayout.EAST);
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 Shape plate = SetupPanel.plate(0.5f, 0.5f, getWidth() - 1, getHeight() - 1, 4, 18);
-                g.setColor(new Color(255, 255, 255, 12)); g.fill(plate);
-                g.setColor(new Color(226, 194, 122, 60)); g.draw(plate);
+                g.setColor(Theme.glass(12)); g.fill(plate);
+                g.setColor(Theme.trim(60)); g.draw(plate);
                 g.dispose();
             }
         };
         card.setOpaque(false);
         card.setBorder(new EmptyBorder(12, 18, 12, 18));
-        card.add(Theme.label(caption, 11f, Fonts.Weight.SEMIBOLD, new Color(0xC9B07A)), BorderLayout.NORTH);
+        card.add(Theme.label(caption, 11f, Fonts.Weight.SEMIBOLD, Theme.SAND), BorderLayout.NORTH);
         card.add(value, BorderLayout.CENTER);
         card.getAccessibleContext().setAccessibleName(caption.toLowerCase(Locale.ROOT));
         return card;
@@ -147,9 +146,9 @@ header.add(back, BorderLayout.EAST);
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setRowHeight(40);
-        table.setBackground(ROW);
+        table.setBackground(Theme.ROW);
         table.setForeground(Theme.TEXT);
-        table.setSelectionBackground(ROW_SELECTED);
+        table.setSelectionBackground(Theme.ROW_SELECTED);
         table.setSelectionForeground(Theme.TEXT);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new Cell());
@@ -157,7 +156,7 @@ header.add(back, BorderLayout.EAST);
         head.setPreferredSize(new Dimension(10, 36));
         head.setDefaultRenderer((t, value, selected, focus, row, column) -> {
             JLabel l = new JLabel(String.valueOf(value).toUpperCase(Locale.ROOT));
-            l.setOpaque(true); l.setBackground(HEAD); l.setForeground(Theme.BRASS_LIGHT);
+            l.setOpaque(true); l.setBackground(Theme.HEAD); l.setForeground(Theme.BRASS_LIGHT);
             l.setFont(Fonts.ui(Fonts.Weight.SEMIBOLD, 11.5f));
             l.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BRASS),
                 new EmptyBorder(0, 14, 0, 8)));
@@ -178,7 +177,7 @@ header.add(back, BorderLayout.EAST);
                 : Fonts.ui(column == 8 ? Fonts.Weight.SEMIBOLD : Fonts.Weight.REGULAR, 14f));
             setText(column >= 4 && column <= 7 && !text.isEmpty() ? Bidi.isolate(text) : text.isEmpty() ? "—" : text);
             setForeground(text.isEmpty() ? Theme.DISABLED : winner ? Theme.BRASS_LIGHT : faint ? Theme.MUTED : Theme.TEXT);
-            setBackground(selected ? ROW_SELECTED : row % 2 == 0 ? ROW : ROW_ALT);
+            setBackground(selected ? Theme.ROW_SELECTED : row % 2 == 0 ? Theme.ROW : Theme.ROW_ALT);
             setBorder(new EmptyBorder(0, 14, 0, 8));
             return this;
         }

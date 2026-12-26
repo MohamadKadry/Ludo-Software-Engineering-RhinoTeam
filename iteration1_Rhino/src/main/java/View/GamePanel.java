@@ -35,6 +35,12 @@ public final class GamePanel extends JPanel {
     private final Theme.MessageArea status = new Theme.MessageArea(3, 20, Fonts.Weight.REGULAR, 14f);
     private int currentPlayerId;
     private boolean rollRequested;
+    private final JButton pause = Theme.button("pauseToggle", "Pause", Theme.Kind.GHOST);
+    private boolean paused;
+    /** Which of Roll die and the piece buttons were enabled when the game was paused, to restore on Resume. */
+    private final boolean[] enabledBeforePause = new boolean[5];
+    /** After 10 quiet seconds, Roll die or the pieces that can move pulse to show the next step. */
+    private final IdleHint idleHint;
 
     public GamePanel(GameActions actions) {
         super(new BorderLayout()); setBackground(Theme.TABLE);
@@ -46,9 +52,10 @@ public final class GamePanel extends JPanel {
         clock.setName("gameClock"); clock.setHorizontalAlignment(SwingConstants.CENTER);
         clock.getAccessibleContext().setAccessibleName("Game time");
         top.add(clock, BorderLayout.CENTER);
-        JButton restart = Theme.button("newGameFromBoard", "New game", Theme.Kind.GHOST);
-        restart.setPreferredSize(new Dimension(116, 38));
-        restart.addActionListener(e -> actions.newGame());
+        JButton exit = Theme.button("exitGame", "Exit", Theme.Kind.GHOST);
+        exit.setPreferredSize(new Dimension(116, 38));
+        exit.getAccessibleContext().setAccessibleDescription("Leaves the game and goes back to the main menu");
+        exit.addActionListener(e -> actions.exitGame());
         JButton sound = Theme.button("soundToggle", actions.soundOn() ? "Sound: On" : "Sound: Off", Theme.Kind.GHOST);
         sound.setPreferredSize(new Dimension(116, 38));
         sound.getAccessibleContext().setAccessibleDescription("Turns the game sounds on or off");
@@ -57,8 +64,12 @@ public final class GamePanel extends JPanel {
             actions.setSoundOn(on);
             sound.setText(on ? "Sound: On" : "Sound: Off");
         });
+        pause.setPreferredSize(new Dimension(104, 38));
+        pause.setMnemonic('P');
+        pause.getAccessibleContext().setAccessibleDescription("Stops the game clock and the question timer until Resume");
+        pause.addActionListener(e -> actions.setPaused(!actions.paused()));
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0)); right.setOpaque(false);
-        right.add(sound); right.add(restart);
+        right.add(ThemeSwitch.button()); right.add(pause); right.add(sound); right.add(exit);
         top.add(right, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
@@ -130,6 +141,7 @@ public final class GamePanel extends JPanel {
             pieceGrid.add(pieces[i]);
         }
         pieceGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42)); pieceGrid.setPreferredSize(new Dimension(280, 42));
+        idleHint = new IdleHint(this, () -> java.util.List.of(roll, pieces[0], pieces[1], pieces[2], pieces[3]), on -> board.setIdleHint(on));
         turnBox.add(pieceGrid);
         turn.add(turnBox);
         turn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 350));
@@ -219,7 +231,27 @@ public final class GamePanel extends JPanel {
         updateClock(snapshot.elapsedSeconds());
         board.display(snapshot);
         publisher.notifyObservers(snapshot);
+        idleHint.activity();   // a new game state: the 10-second wait starts again
     }
+
+    IdleHint idleHint() { return idleHint; }
+
+    /** Paused: the board is covered, Roll die and the pieces are locked, and the button reads Resume. */
+    void setPaused(boolean on) {
+        if (on == paused) return;
+        paused = on;
+        pause.setText(on ? "Resume" : "Pause");
+        pause.setDisplayedMnemonicIndex(0);
+        JButton[] controls = {roll, pieces[0], pieces[1], pieces[2], pieces[3]};
+        for (int i = 0; i < controls.length; i++) {
+            if (on) { enabledBeforePause[i] = controls[i].isEnabled(); controls[i].setEnabled(false); }
+            else controls[i].setEnabled(enabledBeforePause[i]);
+        }
+        board.setPaused(on);
+        idleHint.activity();   // no "your move" hint while paused; the wait starts again on Resume
+    }
+
+    boolean isPaused() { return paused; }
 
     /** Shows the Boost / UltraBoost die and "step x multiplier = steps"; hidden on Easy. */
     private void showBoost(GameSnapshot snapshot) {

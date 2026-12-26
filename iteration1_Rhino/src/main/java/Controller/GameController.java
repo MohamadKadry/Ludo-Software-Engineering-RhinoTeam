@@ -17,9 +17,17 @@ public final class GameController implements GameActions {
     private final java.nio.file.Path questionFile;   // null: questions kept in memory (tests)
     private final java.nio.file.Path adminLog;
     private QuestionRepository catalog;
+    /** The question database, opened in the background while the main menu is showing (see show()). */
+    private java.util.concurrent.CompletableFuture<QuestionRepository> catalogLoading;
     private AdminSession session;
     private QuestionRepository questions;   // the protection proxy in front of the catalog
     private TurnManager turns;
+    /** The current game's clock; the Pause button stops and starts it. */
+    private GameClock clock;
+    /** The game in progress is saved here after every turn step, so it can be continued after closing the game. */
+    private SavedGameStore saves = SavedGameStore.inMemory();
+    /** Seed of the current board, saved so a continued game gets the same special squares. */
+    private long boardSeed;
     private Difficulty level;
     private java.time.LocalDateTime startedAt;
     private boolean recorded;
@@ -31,7 +39,10 @@ public final class GameController implements GameActions {
         this(RandomDie::new, RandomDie::new, HistoryStore.atDefaultLocation(), AdminAuth.atDefaultLocation(),
             DataFolder.file("questions.db"), DataFolder.file("admin-log.csv"));
         sounds = Sounds.system();
+        saves = SavedGameStore.atDefaultLocation();
     }
+    /** For tests: where the game in progress is saved. */
+    void useSaves(SavedGameStore store) { saves = Objects.requireNonNull(store); }
     /** For tests: the given step die, random Boost dice, history in memory only. */
     public GameController(Supplier<Die> dice) { this(dice, RandomDie::new); }
     /** {@code dice} makes the step die; {@code boostDice} makes a fair Boost/UltraBoost die with the given faces. History in memory only. */
@@ -57,7 +68,25 @@ public final class GameController implements GameActions {
     GameSnapshot snapshot() { return turns == null ? null : turns.snapshot(); }
     /** Lets other parts listen to game changes too (for example tests or a future statistics panel). */
     public void addObserver(GameObserver observer) { publisher.addObserver(observer); }
-    public void show() { window.setVisible(true); }
+    public void show() {
+        window.showHome(); window.setVisible(true);
+        // Opening the SQLite database the first time takes a moment (the driver loads its native library),
+        // so it starts now in the background: Continue and Start then open the game right away.
+        if (catalog == null && catalogLoading == null && questionFile != null)
+            catalogLoading = java.util.concurrent.CompletableFuture.supplyAsync(() -> { QuestionRepository r = openCatalog(); r.findAll(); return r; });
+    }
+    /** The question database: the one opened in the background if it is ready (or waits for it), else opens it now. */
+    private QuestionRepository catalog() {
+        if (catalog == null && catalogLoading != null) {
+            try { catalog = catalogLoading.join(); }
+            catch (java.util.concurrent.CompletionException e) {
+                if (e.getCause() instanceof RuntimeException failure) { catalogLoading = null; throw failure; }
+            }
+            finally { catalogLoading = null; }
+        }
+        if (catalog == null) catalog = openCatalog();
+        return catalog;
+    }
 @Override
 public void newGame() {
 
@@ -66,31 +95,109 @@ public void newGame() {
             && !window.confirmNewGame()) {
         return;
     }
+    if (turns == null && saves.exists() && window.choose("New game", "Start over?",
+            MainWindow.text("There is a saved game you can continue from the main menu. Starting a new game will replace it."),
+            new String[]{"Keep the saved game", "New game"}, 0) != 1) {
+        return;
+    }
 
     turns = null;
     window.showSetup();
 }
     @Override public void mainMenu() { window.showHome(); }
+
+    /**
+     * The Exit button on the board: asks "Are you sure?" and, on Exit, goes back to the main menu.
+     * The clock stops while the question is open. The game stays saved, so it can be continued later.
+     */
+    @Override public void exitGame() {
+        if (turns == null || turns.snapshot().finished()) { turns = null; window.showHome(); return; }
+        boolean wasPaused = paused();
+        if (!wasPaused) clock.pause();
+        if (!window.confirmExit()) { if (!wasPaused) clock.resume(); refreshClock(); return; }
+        save();
+        turns = null;
+        window.showPaused(false);
+        window.showHome();
+    }
+    @Override public void howToPlay() { window.showTutorial(); }
     @Override public boolean soundOn() { return !sounds.muted(); }
     @Override public void setSoundOn(boolean on) { sounds.setMuted(!on); }
     @Override public void startGame(List<PlayerSpec> players, Difficulty difficulty) {
         try {
-            GameState state = GameFactory.create(players, difficulty, new Random());
+            long seed = new Random().nextLong();
+            GameState state = GameFactory.create(players, difficulty, new Random(seed));
             DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
             DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
+            clock = new GameClock();
             turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
-                new QuestionService(questionBank(), new Random()), new MovementService(), new GameClock());
+                new QuestionService(questionBank(), new Random()), new MovementService(), clock);
             level = difficulty; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
+            boardSeed = seed;
+            window.showPaused(false);   // a new game never starts paused
             window.showGame(turns.snapshot());
+            save();
             
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
     }
-    @Override public void roll() { if (turns != null) { turns.roll(); afterMove(); } }
+    @Override public void roll() { if (turns != null && !paused()) { turns.roll(); afterMove(); } }
     @Override public void selectPiece(int playerId, int pieceId) {
-        if (turns != null) { turns.selectPiece(playerId, pieceId); afterMove(); }
+        if (turns != null && !paused()) { turns.selectPiece(playerId, pieceId); afterMove(); }
     }
+    @Override public boolean paused() { return clock != null && clock.isPaused(); }
+    /** Pause stops the game clock and the question timer; nothing can be moved until Resume. */
+    @Override public void setPaused(boolean on) {
+        if (turns == null || turns.snapshot().finished() || on == paused()) return;
+        if (on) clock.pause(); else clock.resume();
+        window.showPaused(on);
+        refreshClock();
+    }
+    /** True when there is a saved game that can be continued. */
+    @Override public boolean hasSavedGame() { return saves.exists(); }
+
+    /** "Maya, Omar · Medium · 00:12:30" for the Continue button, or null without a saved game. */
+    @Override public String savedGameSummary() {
+        return saves.load().map(g -> String.join(", ", g.players().stream().map(SavedGame.SavedPlayer::name).toList())
+            + "  ·  " + g.level() + "  ·  " + GameClock.format(g.elapsed())).orElse(null);
+    }
+
+    /** Continues the saved game exactly where it was: same board, pieces, turn and clock. */
+    @Override public void continueGame() {
+        SavedGame saved = saves.load().orElse(null);
+        if (saved == null) { window.showHome(); return; }
+        GameState state = saved.rebuild();
+        Difficulty difficulty = saved.level();
+        DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
+        DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
+        clock = GameClock.resumedAt(saved.elapsed());
+        turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
+            new QuestionService(questionBank(), new Random()), new MovementService(), clock);
+        turns.restoreTurn(saved.turn());
+        level = difficulty; boardSeed = saved.boardSeed(); recorded = false;
+        try { startedAt = java.time.LocalDateTime.parse(saved.startedAt()); }
+        catch (RuntimeException e) { startedAt = java.time.LocalDateTime.now().withNano(0); }
+        window.showPaused(false);
+        window.showGame(turns.snapshot());
+    }
+
+    /** Saves the game in progress when a roll is next; a finished game is no longer kept. */
+    private void save() {
+        if (turns == null) return;
+        GameSnapshot s = turns.snapshot();
+        try {
+            if (s.finished()) { saves.delete(); return; }
+            if (!turns.canSave()) return;   // a question, surprise or piece choice is open: keep the save from before the roll
+            List<SavedGame.SavedPlayer> players = s.players().stream().map(p -> new SavedGame.SavedPlayer(p.name(), p.color(),
+                p.pieces().stream().map(GameSnapshot.PieceView::progress).toList())).toList();
+            saves.save(new SavedGame(level, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn()));
+        } catch (RuntimeException e) {
+            // Saving is a convenience: a full disk or a read-only folder must never stop the game.
+        }
+    }
+
     /** Shows the new state; when the game has just ended, saves it to the history first (once). */
     private void afterMove() {
+        save();
         GameSnapshot snapshot = turns.snapshot();
         if (snapshot.finished() && !recorded) {
             recorded = true;
@@ -103,7 +210,7 @@ public void newGame() {
             // the question opens once the piece has walked onto the question square
             window.afterBoardMoves(() -> {
                 if (turns != null && turns.snapshot().phase() == TurnPhase.AWAITING_ANSWER && asked.equals(turns.snapshot().question()))
-                    window.showQuestion(asked, this);
+                    window.showQuestion(asked, this, level.questionSeconds());   // Medium 60 s, Hard 30 s
             });
         }
     }
@@ -220,7 +327,7 @@ public void restoreQuestions() {
     private boolean guard() {
         if (!adminIn()) { session = null; questionManagement(); return false; }
         if (questions == null) {
-            try { if (catalog == null) catalog = openCatalog(); }
+            try { catalog(); }
             catch (QuestionDataException | java.io.UncheckedIOException e) {
                 window.showAdmin(List.of(), null, e.getMessage(), true, true);
                 return false;
@@ -270,11 +377,7 @@ public void restoreQuestions() {
     /** The question bank the game should draw questions from (the admin's edited bank when it can be read). */
 QuestionBank questionBank() {
     try {
-        if (catalog == null) {
-            catalog = openCatalog();
-        }
-
-        return new QuestionBank(catalog.findAll());
+        return new QuestionBank(catalog().findAll());
 
     } catch (RuntimeException e) {
         return new QuestionBank(QuestionCatalog.builtIn());

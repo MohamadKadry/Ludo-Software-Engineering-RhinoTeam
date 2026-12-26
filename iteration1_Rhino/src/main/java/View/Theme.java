@@ -16,19 +16,82 @@ import java.awt.geom.RoundRectangle2D;
  * text; the four player colours are the only saturated colours.
  */
 final class Theme {
+    /** The two looks of the table: the original dark felt, and a light daylight version. */
+    enum Mode { DARK, LIGHT }
+
+    private static Mode mode = Mode.DARK;
+
+    // The palette is not final: use(Mode) swaps every colour at once, and code reads these fields
+    // when it paints, so the next repaint shows the new mode. ThemeSwitch recolours the colours
+    // that components copied when they were created (label text, field text, card fills).
     // Table and surfaces
-    static final Color TABLE = new Color(0x0E2A1F), PANEL = new Color(0x163A2B), RAISED = new Color(0x1F4A37);
-    static final Color LINE = new Color(0x4B6A4C), LINE_SOFT = new Color(0x2A4E3B), OUTLINE = new Color(0x8A7440);
-    static final Color TEXT = new Color(0xF6F0DC), MUTED = new Color(0xCDBF98), FAINT = new Color(0x9C987A), DISABLED = new Color(0x6E7A66);
-    static final Color FOCUS = new Color(0xF0D48C), ERROR = new Color(0xFFB4A9), ERROR_LINE = new Color(0xFF8A7E);
+    static Color TABLE, PANEL, RAISED, PRESSED;
+    static Color LINE, LINE_SOFT, OUTLINE;
+    static Color TEXT, MUTED, FAINT, DISABLED, SOFT_TEXT;
+    static Color FOCUS, ERROR, ERROR_LINE, OK, OK_SOFT;
+    // Section captions (sand) and table rows
+    static Color SAND, SAND_LIGHT;
+    static Color ROW, ROW_ALT, ROW_SELECTED, HEAD;
     // Felt, wood and brass
-    static final Color FELT_CENTRE = new Color(0x1B5A40), FELT_MID = new Color(0x0F3324), FELT_EDGE = new Color(0x0B1712);
-    static final Color BRASS = new Color(0xB08D3C), BRASS_LIGHT = new Color(0xE2C27A), BRASS_TOP = new Color(0xF0D48C), BRASS_LOW = new Color(0xC9A24A);
-    static final Color ON_BRASS = new Color(0x2A1C0C);
+    static Color FELT_CENTRE, FELT_MID, FELT_EDGE, NAP;
+    static Color BRASS, BRASS_LIGHT, BRASS_TOP, BRASS_LOW, BRASS_HOVER, HOVER_GLOW;
+    static Color ON_BRASS;
     // Board
-    static final Color PAPER = new Color(0xFAF8F3), BOARD_LINE = new Color(0xD9D4C7), BOARD_INK = new Color(0x2A2F3A);
+    static Color PAPER, BOARD_LINE, BOARD_INK;
     // Kept for compatibility with earlier code: INK = main text, BACKGROUND = table.
-    static final Color INK = TEXT, BACKGROUND = TABLE;
+    static Color INK, BACKGROUND;
+
+    static { use(Mode.DARK); }
+
+    static Mode mode() { return mode; }
+
+    /** Switches every palette colour to the given mode. Components show it on their next repaint. */
+    static void use(Mode next) {
+        mode = next == null ? Mode.DARK : next;
+        boolean dark = mode == Mode.DARK;
+        TABLE = c(dark ? 0x0E2A1F : 0xF1EBDC); PANEL = c(dark ? 0x163A2B : 0xFBF8F0); RAISED = c(dark ? 0x1F4A37 : 0xEAE2CC);
+        PRESSED = c(dark ? 0x245640 : 0xDFD4B8);
+        LINE = c(dark ? 0x4B6A4C : 0xB9A97F); LINE_SOFT = c(dark ? 0x2A4E3B : 0xDCD2B8); OUTLINE = c(dark ? 0x8A7440 : 0x9A8048);
+        TEXT = c(dark ? 0xF6F0DC : 0x1E2A22); MUTED = c(dark ? 0xCDBF98 : 0x55503F); FAINT = c(dark ? 0x9C987A : 0x6E6957);
+        DISABLED = c(dark ? 0x6E7A66 : 0xA29C88); SOFT_TEXT = c(dark ? 0xE9E1C9 : 0x3A372D);
+        FOCUS = c(dark ? 0xF0D48C : 0x8A6414); ERROR = c(dark ? 0xFFB4A9 : 0xB3261E); ERROR_LINE = c(dark ? 0xFF8A7E : 0xC9483B);
+        OK = c(dark ? 0x9BE3B4 : 0x1D7548); OK_SOFT = c(dark ? 0xBFE6C9 : 0x2D6A45);
+        SAND = c(dark ? 0xC9B07A : 0x84661F); SAND_LIGHT = c(dark ? 0xD8CDB0 : 0x5E5644);
+        ROW = c(dark ? 0x15372A : 0xFCF9F2); ROW_ALT = c(dark ? 0x123124 : 0xF3EEE0); ROW_SELECTED = c(dark ? 0x22513C : 0xE8DCBA);
+        HEAD = c(dark ? 0x0F2A1F : 0xE8E0C9);
+        FELT_CENTRE = c(dark ? 0x1B5A40 : 0xFAF6EC); FELT_MID = c(dark ? 0x0F3324 : 0xEFE8D6); FELT_EDGE = c(dark ? 0x0B1712 : 0xDDD3B9);
+        NAP = dark ? new Color(255, 255, 255, 4) : new Color(90, 70, 30, 6);
+        BRASS = c(0xB08D3C); BRASS_LIGHT = c(dark ? 0xE2C27A : 0xA88332); BRASS_TOP = c(0xF0D48C); BRASS_LOW = c(0xC9A24A);
+        BRASS_HOVER = c(0xF7DF9E); ON_BRASS = c(0x2A1C0C);
+        HOVER_GLOW = dark ? new Color(240, 212, 140, 38) : new Color(232, 190, 96, 80);   // warm brass light under the mouse
+        PAPER = c(0xFAF8F3); BOARD_LINE = c(0xD9D4C7); BOARD_INK = c(0x2A2F3A);
+        INK = TEXT; BACKGROUND = TABLE;
+    }
+
+    private static Color c(int rgb) { return new Color(rgb); }
+
+    /** Every palette colour, in a fixed order, so ThemeSwitch can pair the old and new values. */
+    static Color[] palette() {
+        return new Color[]{TEXT, MUTED, FAINT, DISABLED, SOFT_TEXT, SAND, SAND_LIGHT, FOCUS, ERROR, ERROR_LINE, OK, OK_SOFT,
+            TABLE, PANEL, RAISED, PRESSED, LINE, LINE_SOFT, OUTLINE, ROW, ROW_ALT, ROW_SELECTED, HEAD,
+            FELT_CENTRE, FELT_MID, FELT_EDGE, BRASS_LIGHT,
+            text(PlayerColor.GREEN), text(PlayerColor.YELLOW), text(PlayerColor.BLUE), text(PlayerColor.RED)};
+    }
+
+    /**
+     * A see-through layer over the table: white on the dark felt; on the light felt a stronger
+     * white, so plates and hover states still stand out. {@code alpha} is the dark-mode strength.
+     */
+    static Color glass(int alpha) {
+        return mode == Mode.DARK ? new Color(255, 255, 255, clamp(alpha)) : new Color(255, 255, 255, clamp(alpha * 7));
+    }
+
+    /** Brass trim with transparency: light brass on the dark felt, deeper brass on the light felt. */
+    static Color trim(int alpha) {
+        return mode == Mode.DARK ? new Color(226, 194, 122, clamp(alpha)) : new Color(168, 131, 50, clamp(Math.round(alpha * 1.6f)));
+    }
+
+    private static int clamp(int alpha) { return Math.max(0, Math.min(255, alpha)); }
 
     static final int RADIUS_CONTROL = 8, RADIUS_PANEL = 12;
 
@@ -40,7 +103,7 @@ final class Theme {
         g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.5f, h * 0.46f), Math.max(1, Math.max(w, h) * 0.75f),
             new float[]{0f, 0.38f, 0.75f}, new Color[]{FELT_CENTRE, FELT_MID, FELT_EDGE}));
         g.fillRect(0, 0, w, h);
-        g.setColor(new Color(255, 255, 255, 4));
+        g.setColor(NAP);
         for (int x = -h; x < w; x += 6) g.drawLine(x, h, x + h / 2, 0);
         g.dispose();
     }
@@ -59,8 +122,10 @@ final class Theme {
     static Color piece(PlayerColor c) {
         return switch (c) { case GREEN -> new Color(0x1F9D6B); case YELLOW -> new Color(0xE9B42C); case BLUE -> new Color(0x2F6FDB); case RED -> new Color(0xD9483B); };
     }
-    /** Lighter variant for text on the dark table (contrast at least 4.5:1). */
+    /** Player colour for text on the table: lighter on the dark felt, deeper on the light felt (contrast at least 4.5:1). */
     static Color text(PlayerColor c) {
+        if (mode == Mode.LIGHT)
+            return switch (c) { case GREEN -> new Color(0x10603F); case YELLOW -> new Color(0x7A5606); case BLUE -> new Color(0x1F4E9E); case RED -> new Color(0xA02E24); };
         return switch (c) { case GREEN -> new Color(0x45C08E); case YELLOW -> new Color(0xF2C451); case BLUE -> new Color(0x7AA7F2); case RED -> new Color(0xF28376); };
     }
     /** Pale tint for home paths and start squares on the board. */
@@ -225,17 +290,17 @@ final class Theme {
             Object selected = b.getClientProperty("rhino.selected");
             switch (kind) {
                 case PRIMARY -> {
-                    fill = !enabled ? RAISED : down ? BRASS_LOW : over ? new Color(0xF7DF9E) : BRASS_TOP;
+                    fill = !enabled ? RAISED : down ? BRASS_LOW : over ? BRASS_HOVER : BRASS_TOP;
                     fg = enabled ? ON_BRASS : FAINT;
                 }
                 case SECONDARY -> {
-                    fill = !enabled ? PANEL : down ? new Color(0x245640) : over ? RAISED : PANEL;
+                    fill = !enabled ? PANEL : down ? PRESSED : over ? RAISED : PANEL;
                     border = enabled ? LINE : LINE_SOFT;
                     fg = enabled ? TEXT : DISABLED;
                 }
                 default -> {
-                    fill = !enabled ? null : down ? RAISED : over ? new Color(255, 255, 255, 16) : null;
-                    border = enabled ? OUTLINE : LINE_SOFT;
+                    fill = !enabled ? null : down ? RAISED : over ? HOVER_GLOW : null;
+                    border = !enabled ? LINE_SOFT : over ? BRASS_LIGHT : OUTLINE;   // brass edge lights up under the mouse
                     fg = enabled ? TEXT : DISABLED;
                 }
             }
@@ -247,9 +312,16 @@ final class Theme {
                 fill = null;
             }
             if (fill != null) { g.setColor(fill); g.fill(shape); }
+            float stroke = Boolean.TRUE.equals(selected) && enabled ? 2f : 1f;
+            if (enabled && b.getClientProperty(IdleHint.PULSE) instanceof Float pulse && pulse > 0) {
+                // "Your move": after a quiet spell the control to use next brightens and its edge glows.
+                g.setColor(new Color(255, 255, 255, Math.round(90 * pulse))); g.fill(shape);
+                border = kind == Kind.PRIMARY && mode == Mode.DARK ? new Color(255, 244, 205, Math.round(120 + 135 * pulse)) : FOCUS;
+                stroke = 1.5f + 1.5f * pulse;
+            }
             if (border != null) {
                 g.setColor(border);
-                g.setStroke(new BasicStroke(Boolean.TRUE.equals(selected) && enabled ? 2f : 1f));
+                g.setStroke(new BasicStroke(stroke));
                 g.draw(shape);
             }
             if (b.isFocusOwner()) {
@@ -285,6 +357,8 @@ final class Theme {
             setBorder(new EmptyBorder(padV, padH, padV, padH));
         }
         void setOutline(Color outline) { this.outline = outline; repaint(); }
+        /** Swaps the fill and outline through the given colour map (used when the mode changes). */
+        void recolor(java.util.function.UnaryOperator<Color> map) { fill = map.apply(fill); outline = map.apply(outline); }
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);

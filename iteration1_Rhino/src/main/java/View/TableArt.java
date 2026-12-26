@@ -10,7 +10,8 @@ import java.util.function.ToIntFunction;
 
 /** Picture of a Felt Table board, shared by the home and setup screens. Draws no game state. */
 final class TableArt {
-    private static final Color BRASS = Theme.BRASS, BRASS_LIGHT = Theme.BRASS_LIGHT, CREAM = Theme.TEXT, WOOD_DARK = BoardPanel.WOOD_DARK;
+    // Fixed colours: the table illustration is a wooden object and looks the same in the light and dark modes.
+    private static final Color BRASS = new Color(0xB08D3C), BRASS_LIGHT = new Color(0xE2C27A), CREAM = new Color(0xF6F0DC), WOOD_DARK = BoardPanel.WOOD_DARK;
     private TableArt() { }
 
     /** The board tilted as if seen from a chair at the table, with its shadow, centred in a w×h area. */

@@ -16,12 +16,22 @@ public final class MainWindow extends JFrame {
     private final GamePanel game;
     private final HistoryPanel history;
     private final AdminPanel admin;
+    private final TutorialPanel tutorial;
+    /** "Continue saved game" on the home screen, and the space under it; hidden when nothing is saved. */
+    private JButton resume;
+    private Component resumeGap;
     private JDialog adminLogin;
     private JLabel adminLoginError;
     private final GameActions actions;
 private boolean endDialogShown = false;
     private final QuestionPanel questionPanel = new QuestionPanel();
 private JDialog questionDialog;
+/** Counts down the seconds left to answer (Medium and Hard); stopped once the answer is sent. */
+private javax.swing.Timer questionTimer;
+/** True when the open question ran out of time, so its result says so. */
+private boolean timedOut;
+/** Pauses or resumes the open question window (null when no question is open). */
+private java.util.function.Consumer<Boolean> questionPause;
 private String activeQuestionId;
 /** True once the open question has been answered (its window then only waits for Continue). */
 private boolean activeAnswered;
@@ -39,7 +49,8 @@ private Runnable nextQuestion;
         game.setOpaque(false);   // the felt table shows through every screen
         history = new HistoryPanel(actions);
         admin = new AdminPanel(actions);
-        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history"); content.add(admin, "admin");
+        tutorial = new TutorialPanel(actions);
+        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history"); content.add(admin, "admin"); content.add(tutorial, "tutorial");
         timer = new Timer(1000, e -> actions.refreshClock());
         Rectangle usable = usableArea(getGraphicsConfiguration());
         Rectangle place = placement(usable, PREFERRED_SIZE, MINIMUM_SIZE);
@@ -95,6 +106,14 @@ private Runnable nextQuestion;
         JButton start = menuButton("newGame", "New game", Theme.Kind.PRIMARY, "→");
         start.setMnemonic('N');
         start.addActionListener(e -> actions.newGame());
+        resume = menuButton("continueGame", "Continue saved game", Theme.Kind.SECONDARY, "→");
+        resume.setMnemonic('C');
+        resume.addActionListener(e -> actions.continueGame());
+        resume.setVisible(false);   // shown by showHome when there is a saved game
+        JButton howTo = menuButton("howToPlay", "How to play", Theme.Kind.SECONDARY, "→");
+        howTo.setMnemonic('O');
+        howTo.setToolTipText("A short tutorial for each level: Easy, Medium and Hard.");
+        howTo.addActionListener(e -> actions.howToPlay());
         JButton history = menuButton("history", "Game history", Theme.Kind.SECONDARY, "→");
         history.setMnemonic('H');
         history.addActionListener(e -> actions.history());
@@ -102,7 +121,12 @@ private Runnable nextQuestion;
         questions.setMnemonic('Q');
         questions.setToolTipText("For admins: add, edit and delete questions. Needs the admin password.");
         questions.addActionListener(e -> actions.questionManagement());
-        for (JButton b : new JButton[]{start, history, questions}) { text.add(b); text.add(Box.createVerticalStrut(10)); }
+        for (JButton b : new JButton[]{start, resume, howTo, history, questions}) {
+            text.add(b);
+            Component gap = Box.createVerticalStrut(10);
+            text.add(gap);
+            if (b == resume) resumeGap = gap;
+        }
         text.add(Box.createVerticalStrut(14));
         text.add(Theme.label("Software Engineering and QA  ·  University of Haifa  ·  Team Rhino", 12.5f, Fonts.Weight.REGULAR, Theme.FAINT));
 
@@ -112,7 +136,20 @@ private Runnable nextQuestion;
         c.gridx = 1; c.insets = new Insets(0, 0, 0, 0);
         row.add(new BoardArt(), c);
         panel.add(row);
-        return panel;
+        // Light / dark mode switch in the top right corner of the home screen.
+        JPanel corner = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0)); corner.setOpaque(false);
+        corner.setBorder(new EmptyBorder(14, 32, 0, 32));
+        corner.add(ThemeSwitch.button());
+        JPanel screen = new JPanel(new BorderLayout()); screen.setOpaque(false);
+        screen.add(panel, BorderLayout.CENTER);
+        screen.add(corner, BorderLayout.NORTH);
+        // Keyboard focus still starts on New game, not on the mode switch above it.
+        screen.setFocusTraversalPolicyProvider(true);
+        screen.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy() {
+            private static final long serialVersionUID = 1L;
+            @Override public Component getDefaultComponent(Container root) { return start.isShowing() ? start : super.getDefaultComponent(root); }
+        });
+        return screen;
     }
 
     /** Wordmark: a brass diamond and RHINO LUDO in spaced brass capitals. */
@@ -171,7 +208,22 @@ private Runnable nextQuestion;
         }
     }
 
-    public void showHome() { timer.stop(); cards.show(content, "home"); }
+    public void showHome() { timer.stop(); refreshContinue(); cards.show(content, "home"); }
+
+    /** Shows "Continue saved game" (with the players, level and time) only when a game is saved. */
+    private void refreshContinue() {
+        String summary = actions.savedGameSummary();
+        boolean saved = summary != null;
+        resume.setVisible(saved); resumeGap.setVisible(saved);
+        resume.setToolTipText(saved ? summary : null);
+        resume.getAccessibleContext().setAccessibleDescription(saved ? summary : null);
+        if (saved && resume.getComponentCount() > 0 && resume.getComponent(0) instanceof JLabel tail)
+            tail.setText(summary.substring(summary.indexOf("·") + 1, summary.lastIndexOf("·")).strip());   // the level
+        resume.revalidate();
+    }
+    /** The "How to play" tutorial, opened at the first step of the Easy level. */
+    public void showTutorial() { timer.stop(); tutorial.showLevel(Model.Difficulty.EASY); cards.show(content, "tutorial"); }
+    TutorialPanel tutorialPanel() { return tutorial; }
     /** The history screen with the given games (newest first), the file they are kept in and any problem. */
     public void showHistory(java.util.List<Model.GameRecord> games, String file, String problem) {
         timer.stop(); history.show(games, file, problem); cards.show(content, "history");
@@ -203,10 +255,22 @@ public void display(GameSnapshot snapshot) {
     }
 }
     public void updateClock(long seconds) { game.updateClock(seconds); }
+
+    /** Shows the game as paused or running: the game screen, and the question window when one is open. */
+    public void showPaused(boolean on) {
+        game.setPaused(on);
+        if (questionPause != null) questionPause.accept(on);
+    }
     /** Runs {@code action} after the moving piece has reached its square. */
     public void afterBoardMoves(Runnable action) { game.whenBoardSettled(action); }
     /** Turns piece movement animation on or off (tests that play a whole game in one go turn it off). */
     public void setAnimated(boolean animated) { game.setAnimated(animated); }
+    /** "Are you sure?" before leaving a game for the main menu; true when the player chooses Exit. */
+    public boolean confirmExit() {
+        return choose("Exit game", "Are you sure you want to exit?",
+            text("You will go back to the main menu. The game is saved, so you can continue it later with Continue saved game.", Theme.MUTED),
+            new String[]{"Keep playing", "Exit"}, 1) == 1;
+    }
     public boolean confirmNewGame() {
         return choose("Start a new game", "Leave this game?", text("Set up a new game? The current game will be lost.", Theme.MUTED),
             new String[]{"Keep playing", "Leave game"}, 1) == 1;
@@ -215,10 +279,16 @@ public void display(GameSnapshot snapshot) {
      * Asks the question for the square the piece landed on. The window stays until the player answers
      * and presses Continue; the controller then applies the effect. Closing is only possible after answering.
      */
-    public void showQuestion(Question question, GameActions actions) {
+    public void showQuestion(Question question, GameActions actions) { showQuestion(question, actions, 0); }
+
+    /**
+     * Same, with a time limit: when {@code seconds} is above 0 a countdown runs in the window, and if it
+     * reaches zero before an answer is confirmed, a wrong answer is sent for the player (Medium 60 s, Hard 30 s).
+     */
+    public void showQuestion(Question question, GameActions actions, int seconds) {
         if (questionDialog != null && questionDialog.isShowing()) {
             // The answer moved the piece onto another question square: ask it after Continue, so the result stays readable.
-            if (activeAnswered) nextQuestion = () -> showQuestion(question, actions);
+            if (activeAnswered) nextQuestion = () -> showQuestion(question, actions, seconds);
             return;
         }
         clearQuestion();
@@ -234,20 +304,77 @@ public void display(GameSnapshot snapshot) {
         JLabel level = Theme.label(question.difficulty().toString().toUpperCase(java.util.Locale.ROOT) + " QUESTION  ·  RIGHT +" + n
             + "  ·  WRONG −" + n, 11.5f, Fonts.Weight.SEMIBOLD, Theme.BRASS_LIGHT);
         level.setName("questionLevel");
-        dialogContent.add(level, BorderLayout.NORTH);
+        JPanel top = new JPanel(new BorderLayout(12, 0)); top.setOpaque(false);
+        top.add(level, BorderLayout.CENTER);
+        JLabel countdown = Theme.label(" ", 14f, Fonts.Weight.SEMIBOLD, Theme.TEXT);
+        countdown.setName("questionTimer");
+        countdown.setVisible(seconds > 0);
+        top.add(countdown, BorderLayout.EAST);
+        dialogContent.add(top, BorderLayout.NORTH);
 
-        JButton continueButton = Theme.button("continueQuestion", "Continue", Theme.Kind.PRIMARY);
+        // One button, two steps: "Confirm answer" sends the picked answer, then "Continue" closes the window.
+        JButton continueButton = Theme.button("continueQuestion", "Confirm answer", Theme.Kind.PRIMARY);
         continueButton.setEnabled(false);
-        continueButton.setPreferredSize(new Dimension(160, 44));
-        continueButton.addActionListener(e -> { if (questionDialog == dialog) clearQuestion(); else dialog.dispose(); });
+        continueButton.setPreferredSize(new Dimension(180, 44));
+        continueButton.addActionListener(e -> {
+            if (questionPanel.hasChoice()) { questionPanel.confirmChoice(); return; }   // step 1: send the answer
+            if (questionDialog == dialog) clearQuestion(); else dialog.dispose();      // step 2: close
+        });
+        questionPanel.setChoiceListener(choice -> {
+            continueButton.setEnabled(true);
+            dialog.getRootPane().setDefaultButton(continueButton);   // Enter confirms the picked answer
+        });
+        int[] left = {seconds};
+        Runnable showTime = () -> {
+            countdown.setText(String.format("Time left  %d:%02d", left[0] / 60, left[0] % 60));
+            countdown.setForeground(left[0] <= 10 ? Theme.ERROR : Theme.TEXT);   // the last ten seconds in red
+            countdown.getAccessibleContext().setAccessibleName(left[0] + " seconds left to answer");
+        };
+        questionTimer = new javax.swing.Timer(1000, e -> {
+            left[0]--;
+            showTime.run();
+            if (left[0] > 0) return;
+            ((javax.swing.Timer) e.getSource()).stop();
+            timedOut = true;
+            questionPanel.timeUp((question.correctIndex() + 1) % 4);   // counts exactly like a wrong answer
+        });
+        if (seconds > 0) { showTime.run(); questionTimer.start(); }
         questionPanel.showQuestion(question.prompt(), question.options(), answerIndex -> {
+            questionTimer.stop();
+            continueButton.setText("Continue");
             continueButton.setEnabled(true);
             dialog.getRootPane().setDefaultButton(continueButton);
             actions.answerQuestion(question.id(), answerIndex);
         });
         dialogContent.add(questionPanel, BorderLayout.CENTER);
-        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0)); south.setOpaque(false);
-        south.add(continueButton);
+        // Pause: the countdown stops and the question is hidden, so pausing cannot be used to think longer.
+        JButton pauseButton = Theme.button("pauseQuestion", "Pause", Theme.Kind.GHOST);
+        pauseButton.setPreferredSize(new Dimension(120, 44));
+        pauseButton.addActionListener(e -> actions.setPaused(!actions.paused()));
+        JPanel pausedNote = Theme.column();
+        JLabel pausedTitle = Theme.label("Paused", 26f, Fonts.Weight.BOLD, Theme.TEXT);
+        JLabel pausedHint = Theme.label("The question is hidden and the timer is stopped. Press Resume to go on.", 13f, Fonts.Weight.REGULAR, Theme.MUTED);
+        pausedTitle.setAlignmentX(0.5f); pausedHint.setAlignmentX(0.5f);
+        pausedNote.add(Box.createVerticalGlue()); pausedNote.add(pausedTitle); pausedNote.add(Box.createVerticalStrut(8)); pausedNote.add(pausedHint); pausedNote.add(Box.createVerticalGlue());
+        pausedNote.setName("questionPaused");
+        boolean[] continueWasOn = {false};
+        questionPause = on -> {
+            pauseButton.setText(on ? "Resume" : "Pause");
+            if (on) {
+                questionTimer.stop();
+                continueWasOn[0] = continueButton.isEnabled();
+                continueButton.setEnabled(false);
+                dialogContent.remove(questionPanel); dialogContent.add(pausedNote, BorderLayout.CENTER);
+            } else {
+                dialogContent.remove(pausedNote); dialogContent.add(questionPanel, BorderLayout.CENTER);
+                continueButton.setEnabled(continueWasOn[0]);
+                if (seconds > 0 && !questionPanel.isAnswered() && left[0] > 0) questionTimer.start();
+            }
+            dialogContent.revalidate(); dialogContent.repaint();
+        };
+        JPanel south = new JPanel(new BorderLayout()); south.setOpaque(false);
+        south.add(pauseButton, BorderLayout.WEST);
+        south.add(continueButton, BorderLayout.EAST);
         dialogContent.add(south, BorderLayout.SOUTH);
         dialog.setContentPane(dialogContent);
         dialog.pack();
@@ -263,7 +390,8 @@ public void display(GameSnapshot snapshot) {
     /** Shows the result of the answer inside the open question window. */
     public void questionAnswered(boolean correct, int correctIndex, int chosen, String message) {
         activeAnswered = true;
-        questionPanel.showResult(correct, correctIndex, chosen, message);
+        if (timedOut) questionPanel.showResult(false, correctIndex, -1, "Time's up! " + message);
+        else questionPanel.showResult(correct, correctIndex, chosen, message);
     }
 
 public void clearQuestion() {
@@ -275,6 +403,9 @@ public void clearQuestion() {
 
     activeQuestionId = null;
     activeAnswered = false;
+    timedOut = false;
+    questionPause = null;
+    if (questionTimer != null) questionTimer.stop();
     questionPanel.clearQuestion();
 }
 private void showMatchComplete(GameSnapshot snapshot) {

@@ -278,6 +278,26 @@ public final class TurnManager {
     }
     private MoveResult reject(String text) { message = text; return new MoveResult(false, text); }
 
+    /** True when the game can be saved: a roll is next and nothing (question, surprise, piece choice) is open. */
+    public boolean canSave() { return phase == TurnPhase.READY_TO_ROLL && !inBonusRoll; }
+
+    /** The turn's own state for a saved game (Memento); call only when {@link #canSave()}. */
+    public SavedGame.Turn saveTurn() {
+        if (!canSave()) throw new IllegalStateException("A game can be saved only before a roll.");
+        return new SavedGame.Turn(state.currentPlayerIndex(), sixes, bonusRollNext, sixPendingAfterBonus, losesNextTurn, ultraTurnOnStart);
+    }
+
+    /** Puts back the turn state of a saved game; the game state itself was rebuilt by SavedGame. */
+    public void restoreTurn(SavedGame.Turn turn) {
+        if (turn.sixes() < 0 || turn.sixes() > 2) throw new IllegalArgumentException("Invalid saved sixes.");
+        sixes = turn.sixes();
+        bonusRollNext = turn.bonusRollNext(); sixPendingAfterBonus = turn.sixPendingAfterBonus();
+        losesNextTurn.clear(); losesNextTurn.addAll(turn.losesNextTurn());
+        ultraTurnOnStart.clear(); ultraTurnOnStart.addAll(turn.ultraTurnOnStart());
+        phase = state.finished() ? TurnPhase.FINISHED : TurnPhase.READY_TO_ROLL;
+        message = "Game continued. " + state.currentPlayer().name() + (bonusRollNext ? " rolls the UltraBoost extra turn." : " can roll now.");
+    }
+
     public GameSnapshot snapshot() {
         List<GameSnapshot.PlayerView> players = state.players().stream().map(p -> new GameSnapshot.PlayerView(
             p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress())).toList())).toList();
