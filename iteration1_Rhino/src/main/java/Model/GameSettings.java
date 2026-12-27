@@ -52,6 +52,14 @@ public record GameSettings(Difficulty board, int easyQuestions, int mediumQuesti
     /** A starting point for a custom game: the Medium board with one question of each level, one surprise and 45 s. */
     public static GameSettings customDefault() { return custom(Difficulty.MEDIUM, 1, 1, 1, 1, 45, DiceKind.BOOST); }
 
+    /** Keep the preset board and dice when players turn off the optional countdown. */
+    public static GameSettings preset(Difficulty level, boolean timed) {
+        GameSettings s = of(level);
+        if (timed || s.questionSeconds == 0) return s;
+        return new GameSettings(level, s.easyQuestions, s.mediumQuestions, s.hardQuestions,
+                s.surprises, 0, s.dice, false);
+    }
+
     /** Question squares of one level. */
     public int questions(Difficulty level) {
         return switch (level) { case EASY -> easyQuestions; case MEDIUM -> mediumQuestions; case HARD -> hardQuestions; };

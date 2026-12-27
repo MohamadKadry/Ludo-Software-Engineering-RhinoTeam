@@ -49,7 +49,7 @@ public final class TutorialPanel extends JPanel {
                 new Step("Question squares", "Land on a question square and a question opens. Each square has its own level: "
                     + "a right answer moves the piece 1, 2 or 3 squares forward (Easy, Medium, Hard question), a wrong one as many back.", Art.QUESTION),
                 new Step("Answering in time", "Click an answer, then press Confirm answer: until you confirm you can still change it. "
-                    + "On Medium you have 60 seconds. If the time runs out, it counts as a wrong answer.", Art.TIMER),
+                    + "Medium allows 60 seconds by default. Uncheck Timer in setup for unlimited time. A timeout counts as a wrong answer.", Art.TIMER),
                 new Step("Surprise squares", "A surprise square draws one of six surprises: straight to the finish (10%), send an "
                     + "opponent's piece back (10%), back to the castle (10%), 3 squares back (30%), lose the next turn (30%) "
                     + "or an extra turn with the UltraBoost dice (10%).", Art.SURPRISE),
@@ -61,7 +61,7 @@ public final class TutorialPanel extends JPanel {
                 new Step("The UltraBoost die", "Hard rolls the step die with the UltraBoost die (1 to 6). On the shared route a piece "
                     + "moves step × (UltraBoost − 1), from ×0 up to ×5: a 6 and a 6 move 30 squares! Leaving the castle and the home "
                     + "path still use the step die only.", Art.ULTRA),
-                new Step("Questions under pressure", "Questions work as on Medium, but you have only 30 seconds. Pick an answer, "
+                new Step("Questions under pressure", "Questions work as on Medium, with an optional timer of 30 seconds. Pick an answer, "
                     + "press Confirm answer, and watch the timer: in the last 10 seconds it turns red.", Art.TIMER),
                 new Step("Surprises", "Surprise squares draw the same six surprises as on Medium. The rarest good one is an extra "
                     + "turn with the UltraBoost dice, and the most common ones send you back or skip your next turn.", Art.SURPRISE),

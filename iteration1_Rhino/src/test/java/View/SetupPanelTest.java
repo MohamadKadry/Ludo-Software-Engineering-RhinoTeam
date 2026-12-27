@@ -42,6 +42,22 @@ class SetupPanelTest {
         SwingUtilities.invokeAndWait(() -> panel = new SetupPanel(actions));
     }
 
+    @Test void timerCanBeDisabledWithoutChoosingCustom() throws Exception {
+        edt(() -> {
+            var timer = button("presetQuestionTimer");
+            assertFalse(timer.isVisible());
+            button("difficultyMedium").doClick();
+            assertTrue(timer.isVisible());
+            assertTrue(timer.isSelected());
+            timer.doClick();
+            button("difficultyHard").doClick();
+            assertFalse(timer.isSelected());
+            assertFalse(panel.customChosen());
+            button("difficultyEasy").doClick();
+            assertFalse(timer.isVisible());
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** Runs a step on the Swing thread and waits until the screen has finished reacting to it. */

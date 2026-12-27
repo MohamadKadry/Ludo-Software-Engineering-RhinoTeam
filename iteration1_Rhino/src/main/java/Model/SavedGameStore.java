@@ -66,7 +66,8 @@ public final class SavedGameStore {
         p.setProperty("version", Integer.toString(VERSION));
         p.setProperty("level", g.level().name());
         GameSettings s = g.settings();
-        if (s.custom())   // a custom game also keeps its own rules; a level's rules follow from the level
+        if (!s.custom() && s.questionSeconds() == 0) p.setProperty("timerOff", "true");
+        if (s.custom())
             p.setProperty("custom", s.easyQuestions() + "," + s.mediumQuestions() + "," + s.hardQuestions() + ","
                 + s.surprises() + "," + s.questionSeconds() + "," + s.dice().name());
         p.setProperty("boardSeed", Long.toString(g.boardSeed()));
@@ -101,7 +102,7 @@ public final class SavedGameStore {
             Boolean.parseBoolean(need(p, "turn.bonusRollNext")), Boolean.parseBoolean(need(p, "turn.sixPendingAfterBonus")),
             new HashSet<>(split(p.getProperty("turn.losesNextTurn", ""))), new HashSet<>(split(p.getProperty("turn.ultraTurnOnStart", ""))));
         Difficulty level = Difficulty.valueOf(need(p, "level"));
-        GameSettings settings = GameSettings.of(level);
+        GameSettings settings = GameSettings.preset(level, !Boolean.parseBoolean(p.getProperty("timerOff")));
         String custom = p.getProperty("custom");
         if (custom != null) {
             String[] c = custom.split(",");

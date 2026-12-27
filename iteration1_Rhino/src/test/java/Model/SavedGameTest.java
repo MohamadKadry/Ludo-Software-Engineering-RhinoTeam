@@ -19,6 +19,22 @@ class SavedGameTest {
             List.of(), new SavedGame.Turn(1, 1, false, false, Set.of(0), Set.of()));
     }
 
+    @Test void untimedPresetsSurviveContinueAndOldSavesKeepTheirDefaults() {
+        SavedGame g = sample();
+        for (Difficulty level : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            var settings = GameSettings.preset(level, false);
+            assertFalse(settings.custom());
+            assertEquals(0, settings.questionSeconds());
+            assertEquals(GameSettings.of(level).dice(), settings.dice());
+            var saved = new SavedGame(settings, g.boardSeed(), g.startedAt(), g.elapsed(),
+                    g.players(), g.ranking(), g.turn());
+            var data = SavedGameStore.write(saved);
+            assertEquals(saved, SavedGameStore.read(data));
+            data.remove("timerOff");
+            assertEquals(GameSettings.of(level), SavedGameStore.read(data).settings());
+        }
+    }
+
     @Test void theSameSeedBuildsTheSameBoard() {
         GameState a = sample().rebuild(), b = sample().rebuild();
         assertEquals(a.board().route().stream().map(Square::type).toList(), b.board().route().stream().map(Square::type).toList(),

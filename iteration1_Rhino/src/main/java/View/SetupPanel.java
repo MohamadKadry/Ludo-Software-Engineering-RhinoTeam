@@ -37,6 +37,7 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    private final JCheckBox timed = new JCheckBox("Question timer", true);
     /** True when the Custom token is chosen; then {@link #customRules} are played. */
     private boolean custom;
     private GameSettings customRules;   // null until the players have chosen their own rules once
@@ -99,7 +100,7 @@ public final class SetupPanel extends JPanel {
         start.setMnemonic('S');
         start.addActionListener(e -> {
             if (custom && customRules != null) actions.startGame(specifications(), customRules);
-            else actions.startGame(specifications(), difficulty);
+            else actions.startGame(specifications(), GameSettings.preset(difficulty, timed.isSelected()));
         });
         footer.add(start, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
@@ -133,7 +134,12 @@ public final class SetupPanel extends JPanel {
         editCustom.setToolTipText("Change the board, squares, timer and dice");
         editCustom.addActionListener(e -> openCustom.run());
         editCustom.setVisible(false);
-        tagRow.add(levelTag); tagRow.add(editCustom);
+        timed.setName("presetQuestionTimer");
+        timed.setOpaque(false);
+        timed.setForeground(Theme.SOFT_TEXT);
+        timed.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
+        timed.setToolTipText("Uncheck to answer without a time limit.");
+        tagRow.add(levelTag); tagRow.add(editCustom); tagRow.add(timed);
         c.gridy = 1; c.insets = new Insets(2, 0, 2, 0); col.add(tagRow, c);
         // the line may be long for custom rules: it fills the width and ends in "..." (the full text is its tooltip)
         c.gridy = 2; c.insets = new Insets(0, 0, 12, 0); c.fill = GridBagConstraints.HORIZONTAL;
@@ -244,6 +250,8 @@ public final class SetupPanel extends JPanel {
         boolean own = custom && customRules != null;
         for (LevelToken t : levels) t.setSelectedLevel(own ? t.level == null : t.level == difficulty);
         editCustom.setVisible(own);
+        timed.setVisible(!own && difficulty != Difficulty.EASY);
+        timed.setText("Timer (" + difficulty.questionSeconds() + " s)");
         if (own) {
             levelTag.setText("YOUR OWN RULES");
             levelLine.setText(customRules.summary());
