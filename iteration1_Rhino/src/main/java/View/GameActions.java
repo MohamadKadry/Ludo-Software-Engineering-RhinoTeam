@@ -21,6 +21,8 @@ public interface GameActions {
     void refreshClock();
 
     void answerQuestion(String questionId, int answerIndex);
+    default void questionExpired(String id, int wrongIndex) { answerQuestion(id, wrongIndex); }
+    default void reviewAnswers() { }
 
     /** Opens the list of finished games. */
     default void history() { }

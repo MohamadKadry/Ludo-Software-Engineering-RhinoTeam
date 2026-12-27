@@ -22,6 +22,7 @@ public final class GameController implements GameActions {
     private AdminSession session;
     private QuestionRepository questions;   // the protection proxy in front of the catalog
     private TurnManager turns;
+    private final List<LearningReport.Attempt> attempts = new ArrayList<>();
     /** The current game's clock; the Pause button stops and starts it. */
     private GameClock clock;
     /** The game in progress is saved here after every turn step, so it can be continued after closing the game. */
@@ -139,6 +140,7 @@ public void newGame() {
             clock = new GameClock();
             turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
                 new QuestionService(questionBank(), new Random()), new MovementService(), clock);
+            attempts.clear();
             settings = rules; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
             boardSeed = seed;
             window.showPaused(false);   // a new game never starts paused
@@ -181,6 +183,8 @@ public void newGame() {
         turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
             new QuestionService(questionBank(), new Random()), new MovementService(), clock);
         turns.restoreTurn(saved.turn());
+        attempts.clear();
+        attempts.addAll(saved.attempts());
         saveFailed = false;
         settings = rules; boardSeed = saved.boardSeed(); recorded = false;
         try { startedAt = java.time.LocalDateTime.parse(saved.startedAt()); }
@@ -201,7 +205,7 @@ public void newGame() {
             if (!turns.canSave()) return false;   // a question, surprise or piece choice is open: keep the save from before the roll
             List<SavedGame.SavedPlayer> players = s.players().stream().map(p -> new SavedGame.SavedPlayer(p.name(), p.color(),
                 p.pieces().stream().map(GameSnapshot.PieceView::progress).toList())).toList();
-            saves.save(new SavedGame(settings, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn()));
+            saves.save(new SavedGame(settings, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn(), attempts));
             saveFailed = false;
             return true;
         } catch (RuntimeException e) {
@@ -244,11 +248,22 @@ public void newGame() {
     @Override public void refreshClock() { if (turns != null) window.updateClock(turns.snapshot().elapsedSeconds()); }
     /** The player answered the open question: apply its effect once and show the result in the question window. */
     @Override public void answerQuestion(String questionId, int answerIndex) {
+        submitAnswer(questionId, answerIndex, false);
+    }
+    @Override public void questionExpired(String id, int wrongIndex) {
+        submitAnswer(id, wrongIndex, true);
+    }
+    @Override public void reviewAnswers() {
+        if (turns != null && turns.snapshot().finished())
+            window.showLearning(turns.snapshot().players(), List.copyOf(attempts));
+    }
+    private void submitAnswer(String questionId, int answerIndex, boolean expired) {
         if (turns == null) return;
         Question asked = turns.snapshot().question();
         MoveResult result = turns.answer(questionId, answerIndex);
         if (!result.accepted() || asked == null) return;
         GameSnapshot.AnswerOutcome outcome = turns.snapshot().lastAnswer();
+        attempts.add(new LearningReport.Attempt(outcome.playerId(), asked, expired ? -1 : answerIndex));
         window.questionAnswered(outcome.correct(), asked.correctIndex(), answerIndex, result.message());
         afterMove();
     }

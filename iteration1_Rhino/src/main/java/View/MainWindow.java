@@ -361,7 +361,8 @@ public void display(GameSnapshot snapshot) {
             continueButton.setText("Continue");
             continueButton.setEnabled(true);
             dialog.getRootPane().setDefaultButton(continueButton);
-            actions.answerQuestion(question.id(), answerIndex);
+            if (timedOut) actions.questionExpired(question.id(), answerIndex);
+            else actions.answerQuestion(question.id(), answerIndex);
         });
         dialogContent.add(questionPanel, BorderLayout.CENTER);
         // Pause: the countdown stops and the question is hidden, so pausing cannot be used to think longer.
@@ -429,9 +430,26 @@ private void showMatchComplete(GameSnapshot snapshot) {
     // Podium, a compliment for every player, match time and confetti; the fanfare is the WIN sound.
     MatchCelebration celebration = new MatchCelebration(snapshot);
     String heading = MatchCelebration.headline(MatchCelebration.places(snapshot.players(), snapshot.ranking()));
-    if (choose("Match Complete", heading, celebration, new String[]{"View board", "New game"}, 1) == 1)
-        actions.newGame();
+    int choice = choose("Match Complete", heading, celebration,
+            new String[]{"View board", "New game", "Learning dashboard"}, 1);
+    if (choice == 1) actions.newGame();
+    if (choice == 2) actions.reviewAnswers();
 }
+
+    public void showLearning(java.util.List<GameSnapshot.PlayerView> players,
+                             java.util.List<Model.LearningReport.Attempt> attempts) {
+        JDialog dialog = new JDialog(this, "Learning dashboard", true);
+        dialog.setName("learningDialog");
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setContentPane(new LearningDashboard(players, attempts, dialog::dispose));
+        dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        dialog.setSize(Math.min(876, bounds.width), Math.min(654, bounds.height));
+        dialog.setMinimumSize(new Dimension(Math.min(740, bounds.width), Math.min(580, bounds.height)));
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
 
     /** A wrapped paragraph for dialogs. */
     public static JComponent text(String text) { return text(text, Theme.MUTED); }

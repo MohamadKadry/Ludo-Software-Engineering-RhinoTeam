@@ -27,6 +27,7 @@ public final class GamePanel extends JPanel {
     private final DiceView dieView = new DiceView(DiceView.Kind.STANDARD);
     private final JLabel die = Theme.label("–", 30f, Fonts.Weight.BOLD, Theme.TEXT);
     private final JLabel last = Theme.label("No roll yet", 13f, Fonts.Weight.REGULAR, Theme.MUTED);
+    private final JButton learning = Theme.button("learning", "Learning dashboard", Theme.Kind.PRIMARY);
     private final JButton roll = Theme.button("roll", "Roll die", Theme.Kind.PRIMARY);
     private final JButton[] pieces = new JButton[4];
     private final JLabel[] playerNames = new JLabel[4], playerStats = new JLabel[4];
@@ -71,7 +72,9 @@ public final class GamePanel extends JPanel {
         pause.getAccessibleContext().setAccessibleDescription("Stops the game clock and the question timer until Resume");
         pause.addActionListener(e -> actions.setPaused(!actions.paused()));
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0)); right.setOpaque(false);
-        right.add(ThemeSwitch.button()); right.add(pause); right.add(sound); right.add(exit);
+        learning.setVisible(false);
+        learning.addActionListener(e -> actions.reviewAnswers());
+        right.add(ThemeSwitch.button()); right.add(learning); right.add(pause); right.add(sound); right.add(exit);
         top.add(right, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
@@ -197,6 +200,8 @@ public final class GamePanel extends JPanel {
 
     public void display(GameSnapshot snapshot) {
         shown = snapshot;
+        learning.setVisible(snapshot.finished());
+        pause.setVisible(!snapshot.finished());
         level.setText(levelName != null ? levelName.toUpperCase(java.util.Locale.ROOT) : switch (snapshot.board().gridSize()) {
             case 15 -> "EASY";
             case 17 -> "MEDIUM";
