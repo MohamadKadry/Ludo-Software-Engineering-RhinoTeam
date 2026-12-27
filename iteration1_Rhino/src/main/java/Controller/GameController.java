@@ -28,7 +28,7 @@ public final class GameController implements GameActions {
     private SavedGameStore saves = SavedGameStore.inMemory();
     /** Seed of the current board, saved so a continued game gets the same special squares. */
     private long boardSeed;
-    private Difficulty level;
+    private GameSettings settings;   // the rules of the game in progress (a level or custom rules)
     private java.time.LocalDateTime startedAt;
     private boolean recorded;
     /** Sound effects; silent until the real game turns them on (tests stay quiet). */
@@ -124,17 +124,24 @@ public void newGame() {
     @Override public boolean soundOn() { return !sounds.muted(); }
     @Override public void setSoundOn(boolean on) { sounds.setMuted(!on); }
     @Override public void startGame(List<PlayerSpec> players, Difficulty difficulty) {
+        if (difficulty == null) { window.showSetupError("Choose a difficulty."); return; }
+        startGame(players, GameSettings.of(difficulty));
+    }
+    /** Starts a game with the given rules: a level's own rules, or the players' custom rules. */
+    @Override public void startGame(List<PlayerSpec> players, GameSettings rules) {
         try {
+            if (rules == null) throw new IllegalArgumentException("Choose a difficulty.");
             long seed = new Random().nextLong();
-            GameState state = GameFactory.create(players, difficulty, new Random(seed));
-            DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
+            GameState state = GameFactory.create(players, rules, new Random(seed));
+            DiceStrategy strategy = DiceStrategy.forKind(rules.dice(), dice.get(), boostDice);
             DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
             clock = new GameClock();
             turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
                 new QuestionService(questionBank(), new Random()), new MovementService(), clock);
-            level = difficulty; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
+            settings = rules; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
             boardSeed = seed;
             window.showPaused(false);   // a new game never starts paused
+            window.showGameLabel(rules.label());
             window.showGame(turns.snapshot());
             save();
             
@@ -158,7 +165,7 @@ public void newGame() {
     /** "Maya, Omar · Medium · 00:12:30" for the Continue button, or null without a saved game. */
     @Override public String savedGameSummary() {
         return saves.load().map(g -> String.join(", ", g.players().stream().map(SavedGame.SavedPlayer::name).toList())
-            + "  ·  " + g.level() + "  ·  " + GameClock.format(g.elapsed())).orElse(null);
+            + "  ·  " + g.settings().label() + "  ·  " + GameClock.format(g.elapsed())).orElse(null);
     }
 
     /** Continues the saved game exactly where it was: same board, pieces, turn and clock. */
@@ -166,17 +173,18 @@ public void newGame() {
         SavedGame saved = saves.load().orElse(null);
         if (saved == null) { window.showHome(); return; }
         GameState state = saved.rebuild();
-        Difficulty difficulty = saved.level();
-        DiceStrategy strategy = DiceStrategy.forDifficulty(difficulty, dice.get(), boostDice);
+        GameSettings rules = saved.settings();
+        DiceStrategy strategy = DiceStrategy.forKind(rules.dice(), dice.get(), boostDice);
         DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
         clock = GameClock.resumedAt(saved.elapsed());
         turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
             new QuestionService(questionBank(), new Random()), new MovementService(), clock);
         turns.restoreTurn(saved.turn());
-        level = difficulty; boardSeed = saved.boardSeed(); recorded = false;
+        settings = rules; boardSeed = saved.boardSeed(); recorded = false;
         try { startedAt = java.time.LocalDateTime.parse(saved.startedAt()); }
         catch (RuntimeException e) { startedAt = java.time.LocalDateTime.now().withNano(0); }
         window.showPaused(false);
+        window.showGameLabel(rules.label());
         window.showGame(turns.snapshot());
     }
 
@@ -189,7 +197,7 @@ public void newGame() {
             if (!turns.canSave()) return;   // a question, surprise or piece choice is open: keep the save from before the roll
             List<SavedGame.SavedPlayer> players = s.players().stream().map(p -> new SavedGame.SavedPlayer(p.name(), p.color(),
                 p.pieces().stream().map(GameSnapshot.PieceView::progress).toList())).toList();
-            saves.save(new SavedGame(level, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn()));
+            saves.save(new SavedGame(settings, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn()));
         } catch (RuntimeException e) {
             // Saving is a convenience: a full disk or a read-only folder must never stop the game.
         }
@@ -201,7 +209,7 @@ public void newGame() {
         GameSnapshot snapshot = turns.snapshot();
         if (snapshot.finished() && !recorded) {
             recorded = true;
-            try { history.save(GameRecord.of(snapshot, level, startedAt)); historyProblem = null; }
+            try { history.save(GameRecord.of(snapshot, settings.board(), startedAt)); historyProblem = null; }
             catch (RuntimeException e) { historyProblem = e.getMessage(); }
         }
         publisher.notifyObservers(snapshot);
@@ -210,7 +218,7 @@ public void newGame() {
             // the question opens once the piece has walked onto the question square
             window.afterBoardMoves(() -> {
                 if (turns != null && turns.snapshot().phase() == TurnPhase.AWAITING_ANSWER && asked.equals(turns.snapshot().question()))
-                    window.showQuestion(asked, this, level.questionSeconds());   // Medium 60 s, Hard 30 s
+                    window.showQuestion(asked, this, settings.questionSeconds());   // Medium 60 s, Hard 30 s, custom: chosen or none
             });
         }
     }

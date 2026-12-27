@@ -65,6 +65,10 @@ public final class SavedGameStore {
         Properties p = new Properties();
         p.setProperty("version", Integer.toString(VERSION));
         p.setProperty("level", g.level().name());
+        GameSettings s = g.settings();
+        if (s.custom())   // a custom game also keeps its own rules; a level's rules follow from the level
+            p.setProperty("custom", s.easyQuestions() + "," + s.mediumQuestions() + "," + s.hardQuestions() + ","
+                + s.surprises() + "," + s.questionSeconds() + "," + s.dice().name());
         p.setProperty("boardSeed", Long.toString(g.boardSeed()));
         p.setProperty("startedAt", g.startedAt());
         p.setProperty("elapsed", Long.toString(g.elapsed()));
@@ -96,7 +100,16 @@ public final class SavedGameStore {
         SavedGame.Turn turn = new SavedGame.Turn(Integer.parseInt(need(p, "turn.current")), Integer.parseInt(need(p, "turn.sixes")),
             Boolean.parseBoolean(need(p, "turn.bonusRollNext")), Boolean.parseBoolean(need(p, "turn.sixPendingAfterBonus")),
             new HashSet<>(split(p.getProperty("turn.losesNextTurn", ""))), new HashSet<>(split(p.getProperty("turn.ultraTurnOnStart", ""))));
-        SavedGame game = new SavedGame(Difficulty.valueOf(need(p, "level")), Long.parseLong(need(p, "boardSeed")),
+        Difficulty level = Difficulty.valueOf(need(p, "level"));
+        GameSettings settings = GameSettings.of(level);
+        String custom = p.getProperty("custom");
+        if (custom != null) {
+            String[] c = custom.split(",");
+            if (c.length != 6) throw new IllegalArgumentException("Damaged custom rules.");
+            settings = GameSettings.custom(level, Integer.parseInt(c[0].strip()), Integer.parseInt(c[1].strip()), Integer.parseInt(c[2].strip()),
+                Integer.parseInt(c[3].strip()), Integer.parseInt(c[4].strip()), DiceKind.valueOf(c[5].strip()));
+        }
+        SavedGame game = new SavedGame(settings, Long.parseLong(need(p, "boardSeed")),
             need(p, "startedAt"), Long.parseLong(need(p, "elapsed")), players, split(p.getProperty("ranking", "")), turn);
         game.rebuild();   // checks that the pieces fit the board; throws if the file was damaged
         return game;

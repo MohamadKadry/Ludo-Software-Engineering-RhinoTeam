@@ -107,6 +107,9 @@ public final class TurnManager {
     /** "4" for the standard dice; "4 and Boost 3 (4 x 2 = 8)" with a boost die. */
     private static String describe(DiceRoll roll) {
         if (!roll.kind().hasBoost()) return Integer.toString(roll.step());
+        if (roll.kind().hasSecondBoost())   // "4, Boost 3 and UltraBoost 6 (4 x (2 + 5) = 28)"
+            return roll.step() + ", Boost " + roll.boostFace() + " and UltraBoost " + roll.ultraFace()
+                + " (" + roll.step() + " x (" + (roll.boostFace() - 1) + " + " + (roll.ultraFace() - 1) + ") = " + roll.boosted() + ")";
         return roll.step() + " and " + roll.kind() + " " + roll.boostFace()
             + " (" + roll.step() + " x " + roll.multiplier() + " = " + roll.boosted() + ")";
     }

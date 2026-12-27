@@ -34,6 +34,8 @@ public final class GamePanel extends JPanel {
     private final JPanel[] playerRows = new JPanel[4];
     private final Theme.MessageArea status = new Theme.MessageArea(3, 20, Fonts.Weight.REGULAR, 14f);
     private int currentPlayerId;
+    private String levelName;
+    private GameSnapshot shown;
     private boolean rollRequested;
     private final JButton pause = Theme.button("pauseToggle", "Pause", Theme.Kind.GHOST);
     private boolean paused;
@@ -186,8 +188,16 @@ public final class GamePanel extends JPanel {
         add(rail, BorderLayout.EAST);
     }
 
+    /** The name shown at the top left: a level, or "Custom" for a game with the players' own rules (null: from the board). */
+    void setLevelName(String name) { levelName = name; }
+    // for tests: what the board screen shows now
+    Model.Board lastBoard() { return shown == null ? null : shown.board(); }
+    int boardSnapshotSize() { return shown == null ? 0 : shown.board().gridSize(); }
+    JLabel levelLabel() { return level; }
+
     public void display(GameSnapshot snapshot) {
-        level.setText(switch (snapshot.board().gridSize()) {
+        shown = snapshot;
+        level.setText(levelName != null ? levelName.toUpperCase(java.util.Locale.ROOT) : switch (snapshot.board().gridSize()) {
             case 15 -> "EASY";
             case 17 -> "MEDIUM";
             default -> "HARD";
@@ -258,19 +268,23 @@ public final class GamePanel extends JPanel {
         DiceKind kind = snapshot.diceKind();
         boostRow.setVisible(kind.hasBoost());
         if (!kind.hasBoost()) return;
-        boolean ultra = kind == DiceKind.ULTRABOOST;
+        boolean both = kind.hasSecondBoost(), ultra = kind == DiceKind.ULTRABOOST;
         DiceView view = ultra ? ultraView : boostView;
-        boostView.setVisible(!ultra); ultraView.setVisible(ultra);
-        boostCaption.setText(kind + " die");
+        boostView.setVisible(!ultra); ultraView.setVisible(ultra || both);
+        boostCaption.setText(both ? "Boost + UltraBoost dice" : kind + " die");
         DiceRoll roll = snapshot.lastDice();
         if (roll == null || roll.kind() != kind) {
-            view.setValue(0); clearBoostResult(); boostSum.setText("Not rolled yet");
+            view.setValue(0); if (both) ultraView.setValue(0); clearBoostResult(); boostSum.setText("Not rolled yet");
             return;
         }
         if (rollRequested) view.rollTo(roll.boostFace()); else view.setValue(roll.boostFace());
+        if (both) { if (rollRequested) ultraView.rollTo(roll.ultraFace()); else ultraView.setValue(roll.ultraFace()); }
         displayBoostResult("\u00d7" + roll.multiplier());
-        boostSum.setText(roll.step() + " \u00d7 " + roll.multiplier() + " = " + roll.boosted()
+        if (both)   // short, so it fits next to the two dice: "4 × (2+5) = 28"
+            boostSum.setText(roll.step() + " \u00d7 (" + (roll.boostFace() - 1) + "+" + (roll.ultraFace() - 1) + ") = " + roll.boosted());
+        else boostSum.setText(roll.step() + " \u00d7 " + roll.multiplier() + " = " + roll.boosted()
             + (roll.boosted() == 1 ? " step" : " steps"));
+        boostSum.setToolTipText(roll.step() + " \u00d7 " + roll.multiplier() + " = " + roll.boosted() + " steps");
     }
 
     public void displayBoostResult(String result) {

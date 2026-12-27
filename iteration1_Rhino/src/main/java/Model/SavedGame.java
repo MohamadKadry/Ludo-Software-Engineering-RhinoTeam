@@ -9,7 +9,7 @@ import java.util.Set;
  * It is taken only at the start of a roll, when no question, surprise or piece choice is open,
  * so it holds just what is needed to rebuild that moment exactly.
  *
- * @param level        the difficulty, which also decides the board and the dice
+ * @param settings     the rules: a level, or custom rules (board, question and surprise squares, timer, dice)
  * @param boardSeed    the seed the board was built from, so its special squares come back in the same places
  * @param startedAt    when the game began (kept for the history)
  * @param elapsed      seconds played so far
@@ -17,8 +17,16 @@ import java.util.Set;
  * @param ranking      players who have finished, in order
  * @param turn         whose turn it is and the turn's own state (sixes, UltraBoost extra turn, lost turns)
  */
-public record SavedGame(Difficulty level, long boardSeed, String startedAt, long elapsed,
+public record SavedGame(GameSettings settings, long boardSeed, String startedAt, long elapsed,
         List<SavedPlayer> players, List<Integer> ranking, Turn turn) {
+
+    /** A saved game of one of the three levels. */
+    public SavedGame(Difficulty level, long boardSeed, String startedAt, long elapsed,
+            List<SavedPlayer> players, List<Integer> ranking, Turn turn) {
+        this(GameSettings.of(level), boardSeed, startedAt, elapsed, players, ranking, turn);
+    }
+    /** The board's level (for a custom game, the size of the chosen board). */
+    public Difficulty level() { return settings.board(); }
 
     /** One player: name, colour and the progress of the 4 pieces (-1 = in the castle). */
     public record SavedPlayer(String name, PlayerColor color, List<Integer> progress) {
@@ -36,7 +44,7 @@ public record SavedGame(Difficulty level, long boardSeed, String startedAt, long
     }
 
     public SavedGame {
-        Objects.requireNonNull(level); Objects.requireNonNull(startedAt); Objects.requireNonNull(turn);
+        Objects.requireNonNull(settings); Objects.requireNonNull(startedAt); Objects.requireNonNull(turn);
         players = List.copyOf(players); ranking = List.copyOf(ranking);
         if (players.size() < 2 || players.size() > 4) throw new IllegalArgumentException("A saved game has 2 to 4 players.");
         if (turn.currentPlayer() < 0 || turn.currentPlayer() >= players.size()) throw new IllegalArgumentException("Unknown current player.");
@@ -47,7 +55,7 @@ public record SavedGame(Difficulty level, long boardSeed, String startedAt, long
 
     /** Rebuilds the game state: the same board (from the seed), the pieces where they were, the ranking and the turn. */
     public GameState rebuild() {
-        GameState state = GameFactory.create(specs(), level, new java.util.Random(boardSeed));
+        GameState state = GameFactory.create(specs(), settings, new java.util.Random(boardSeed));
         for (int i = 0; i < players.size(); i++) {
             List<Integer> progress = players.get(i).progress();
             int finish = state.board().finishProgress(players.get(i).color());

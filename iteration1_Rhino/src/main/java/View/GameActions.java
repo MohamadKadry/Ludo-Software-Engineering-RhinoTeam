@@ -11,6 +11,8 @@ public interface GameActions {
     void mainMenu();
 
     void startGame(List<PlayerSpec> players, Difficulty difficulty);
+    /** Starts a game with custom rules (board, question and surprise squares, timer, dice). */
+    default void startGame(List<PlayerSpec> players, Model.GameSettings settings) { startGame(players, settings.board()); }
 
     void roll();
 

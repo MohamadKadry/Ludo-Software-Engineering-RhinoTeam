@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
  *
  * <p>Component names used by the controller and tests are unchanged: playerCount, playerName0-3,
  * playerColor{seat}_{COLOR}, difficultyEasy/Medium/Hard, setupBack, setupError, startGame.
+ * The fourth token, difficultyCustom, opens "Your own rules" (see {@link CustomGamePanel}); editCustomRules opens it again.
  */
 public final class SetupPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -36,6 +37,15 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    /** True when the Custom token is chosen; then {@link #customRules} are played. */
+    private boolean custom;
+    private GameSettings customRules;   // null until the players have chosen their own rules once
+    private Runnable openCustom = () -> { };
+    private final PillButton editCustom = new PillButton("editCustomRules", "Edit rules", false) {
+        private static final long serialVersionUID = 1L;
+        @Override public Dimension getPreferredSize() { Dimension d = super.getPreferredSize(); return new Dimension(d.width - 6, 26); }
+        @Override public Dimension getMinimumSize() { return getPreferredSize(); }
+    };
     private int seatedBefore = 0;   // how many seats were playing before the count last changed
     private final JLabel error = Theme.label(" ", 14f, Fonts.Weight.MEDIUM, Theme.ERROR);
     private final JLabel seated = Theme.label(" ", 14f, Fonts.Weight.REGULAR, Theme.SAND_LIGHT);
@@ -87,7 +97,10 @@ public final class SetupPanel extends JPanel {
         footer.add(error, BorderLayout.CENTER);
         JButton start = new PillButton("startGame", "START THE GAME", true);
         start.setMnemonic('S');
-        start.addActionListener(e -> actions.startGame(specifications(), difficulty));
+        start.addActionListener(e -> {
+            if (custom && customRules != null) actions.startGame(specifications(), customRules);
+            else actions.startGame(specifications(), difficulty);
+        });
         footer.add(start, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
 
@@ -115,16 +128,28 @@ public final class SetupPanel extends JPanel {
         c.weighty = 0; c.fill = GridBagConstraints.NONE;
         levelTag.setHorizontalAlignment(SwingConstants.CENTER);
         levelLine.setHorizontalAlignment(SwingConstants.CENTER);
-        c.gridy = 1; c.insets = new Insets(2, 0, 2, 0); col.add(levelTag, c);
-        c.gridy = 2; c.insets = new Insets(0, 0, 12, 0); col.add(levelLine, c);
-        JPanel tokens = new JPanel(new GridLayout(1, 3, 12, 0)); tokens.setOpaque(false);
+        JPanel tagRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0)); tagRow.setOpaque(false);
+        editCustom.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 12.5f));
+        editCustom.setToolTipText("Change the board, squares, timer and dice");
+        editCustom.addActionListener(e -> openCustom.run());
+        editCustom.setVisible(false);
+        tagRow.add(levelTag); tagRow.add(editCustom);
+        c.gridy = 1; c.insets = new Insets(2, 0, 2, 0); col.add(tagRow, c);
+        // the line may be long for custom rules: it fills the width and ends in "..." (the full text is its tooltip)
+        c.gridy = 2; c.insets = new Insets(0, 0, 12, 0); c.fill = GridBagConstraints.HORIZONTAL;
+        col.add(levelLine, c);
+        c.fill = GridBagConstraints.NONE;
+        JPanel tokens = new JPanel(new GridLayout(1, 4, 10, 0)); tokens.setOpaque(false);
         tokens.getAccessibleContext().setAccessibleName("Difficulty");
         for (int k = 0; k < 3; k++) {
             Difficulty d = LEVELS[k];
             LevelToken t = new LevelToken(d, k);
-            t.addActionListener(e -> { difficulty = d; refreshLevels(); clearError(); });
+            t.addActionListener(e -> { difficulty = d; custom = false; refreshLevels(); clearError(); });
             levels.add(t); tokens.add(t);
         }
+        LevelToken own = new LevelToken(null, 3);   // Custom: the players choose the rules
+        own.addActionListener(e -> { clearError(); openCustom.run(); });
+        levels.add(own); tokens.add(own);
         c.gridy = 3; c.insets = new Insets(0, 0, 4, 0); col.add(tokens, c);
         return col;
     }
@@ -216,15 +241,39 @@ public final class SetupPanel extends JPanel {
     // ------------------------------------------------------------------ state
 
     private void refreshLevels() {
-        for (LevelToken t : levels) t.setSelectedLevel(t.level == difficulty);
-        int k = difficulty.ordinal();
-        String[] tags = {"THE CLASSIC TABLE", "THE STRATEGIST’S BOARD", "THE GAUNTLET"};
-        String[] lines = {"Four castles, one ring, one die. Pure Ludo.",
-            "Two rings, question squares, Boost die.",
-            "Three rings, surprises, UltraBoost die."};
-        levelTag.setText(tags[k]); levelLine.setText(lines[k]);
-        preview.showLevel(difficulty);
+        boolean own = custom && customRules != null;
+        for (LevelToken t : levels) t.setSelectedLevel(own ? t.level == null : t.level == difficulty);
+        editCustom.setVisible(own);
+        if (own) {
+            levelTag.setText("YOUR OWN RULES");
+            levelLine.setText(customRules.summary());
+            levelLine.setToolTipText(customRules.summary());
+            preview.show(customRules);
+        } else {
+            int k = difficulty.ordinal();
+            String[] tags = {"THE CLASSIC TABLE", "THE STRATEGIST’S BOARD", "THE GAUNTLET"};
+ String[] lines = {"One ring, one die. No questions, no surprises.",
+    "Two rings, Boost die. 6 questions, 2 surprises.",
+    "Three rings, UltraBoost die. 9 questions, 3 surprises."};
+            levelTag.setText(tags[k]); levelLine.setText(lines[k]); levelLine.setToolTipText(null);
+            preview.show(GameSettings.of(difficulty));
+        }
         updateSummary();
+    }
+
+    /** What the Custom token and "Edit rules" do: open "Your own rules" (set by the window). */
+    void onCustomize(Runnable open) { openCustom = java.util.Objects.requireNonNull(open); }
+    /** The custom rules chosen so far, or a starting point when none were chosen yet. */
+    GameSettings customRules() { return customRules != null ? customRules : GameSettings.customDefault(); }
+    /** Plays the given custom rules: the Custom token becomes the chosen one. */
+    void useCustom(GameSettings rules) { customRules = java.util.Objects.requireNonNull(rules); custom = true; refreshLevels(); }
+    /** True when the next game uses custom rules. */
+    boolean customChosen() { return custom && customRules != null; }
+    /** The seat (0-3) that holds a colour, or -1: lets the custom screen light the same castles. */
+    int seatOf(PlayerColor color) {
+        int n = (Integer) count.getSelectedItem();
+        for (int j = 0; j < n; j++) if (chosen[j] == color) return j;
+        return -1;
     }
 
     private void nameChanged(int i) {
@@ -501,15 +550,16 @@ public final class SetupPanel extends JPanel {
             if (Math.abs(target - lift) < 0.02f) { lift = target; ((Timer) e.getSource()).stop(); }
             repaint();
         });
-        LevelToken(Difficulty level, int rank) {
+        LevelToken(Difficulty level, int rank) {   // level null: the Custom token
             this.level = level; this.rank = rank;
-            String[] n = {"Easy", "Medium", "Hard"};
+            String[] n = {"Easy", "Medium", "Hard", "Custom"};
             setName("difficulty" + n[rank]);
             setContentAreaFilled(false); setBorderPainted(false); setFocusPainted(false); setOpaque(false);
             setRolloverEnabled(true);   // hover effects also on macOS, where Swing buttons ignore the mouse by default
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            getAccessibleContext().setAccessibleName(n[rank] + " difficulty");
-            setPreferredSize(new Dimension(138, 104));
+            getAccessibleContext().setAccessibleName(rank == 3 ? "Custom game: choose your own rules" : n[rank] + " difficulty");
+            if (rank == 3) setToolTipText("Choose the board, question and surprise squares, the timer and the dice");
+            setPreferredSize(new Dimension(128, 104));
             setMinimumSize(new Dimension(104, 104));
             getModel().addChangeListener(e -> { anim.restart(); repaint(); });
         }
@@ -538,19 +588,33 @@ public final class SetupPanel extends JPanel {
             if (hover && !chosenLevel && isEnabled()) { g.setColor(Theme.HOVER_GLOW); g.fill(body); }   // same hover glow as the other buttons
             g.setColor(hover && !chosenLevel ? Theme.BRASS_LIGHT : Theme.trim((int) (60 + 195 * lift)));
             g.setStroke(new BasicStroke(1 + lift)); g.draw(body);
-            String[] n = {"Easy", "Medium", "Hard"};
-            int[] track = {52, 116, 188};
-            String[] dice = {"Standard die", "Boost die", "UltraBoost die"};
-            g.setFont(Fonts.ui(Fonts.Weight.BOLD, 18f)); g.setColor(Theme.TEXT);
-            g.drawString(n[rank], 14, 28);
-            for (int p = 0; p < 3; p++) {
-                g.setColor(p <= rank ? Theme.BRASS_LIGHT : Theme.trim(60));
-                Path2D d = new Path2D.Float(); float cx = 18 + p * 11, cy = 40;
-                d.moveTo(cx, cy - 4); d.lineTo(cx + 4, cy); d.lineTo(cx, cy + 4); d.lineTo(cx - 4, cy); d.closePath(); g.fill(d);
+            String[] n = {"Easy", "Medium", "Hard", "Custom"};
+            boolean narrow = w < 112;   // four tokens on a small window: smaller text, one line under the name
+            float left = narrow ? 9 : 14;
+            g.setFont(Fonts.ui(Fonts.Weight.BOLD, narrow ? 15f : 18f)); g.setColor(Theme.TEXT);
+            g.drawString(n[rank], left, 28);
+            if (level == null) {   // three slider lines: you set the rules
+                for (int p = 0; p < 3; p++) {
+                    float ly = 36 + p * 5.5f, knob = 14 + new float[]{18, 6, 26}[p];
+                    g.setColor(Theme.trim(110)); g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(new Line2D.Float(left, ly, left + 36, ly));
+                    g.setColor(Theme.BRASS_LIGHT); g.fill(new Ellipse2D.Float(knob - 14 + left - 2.5f, ly - 2.5f, 5, 5));
+                }
+                g.setFont(Fonts.ui(Fonts.Weight.REGULAR, narrow ? 11.5f : 12.5f)); g.setColor(Theme.SAND_LIGHT);
+                g.drawString("Your rules", left, h - (narrow ? 13 : 30));
+                if (!narrow) g.drawString("You choose", left, h - 13);
+            } else {
+                int[] track = {52, 116, 188};
+                String[] dice = {"Standard die", "Boost die", "UltraBoost die"};
+                for (int p = 0; p < 3; p++) {
+                    g.setColor(p <= rank ? Theme.BRASS_LIGHT : Theme.trim(60));
+                    Path2D d = new Path2D.Float(); float cx = left + 4 + p * 11, cy = 40;
+                    d.moveTo(cx, cy - 4); d.lineTo(cx + 4, cy); d.lineTo(cx, cy + 4); d.lineTo(cx - 4, cy); d.closePath(); g.fill(d);
+                }
+                g.setFont(Fonts.ui(Fonts.Weight.REGULAR, narrow ? 11.5f : 12.5f)); g.setColor(Theme.SAND_LIGHT);
+                g.drawString(track[rank] + " squares", left, h - (narrow ? 13 : 30));
+                if (!narrow) g.drawString(dice[rank], left, h - 13);
             }
-            g.setFont(Fonts.ui(Fonts.Weight.REGULAR, 12.5f)); g.setColor(Theme.SAND_LIGHT);
-            g.drawString(track[rank] + " squares", 14, h - 30);
-            g.drawString(dice[rank], 14, h - 13);
             if (isFocusOwner()) { g.setColor(Theme.FOCUS); g.setStroke(new BasicStroke(2f)); g.draw(plate(-3, -3, w + 6, h + 6, 6, 18)); }
             g.dispose();
         }
@@ -607,7 +671,7 @@ public final class SetupPanel extends JPanel {
     }
 
     /** A pill button: brass (primary) or outlined. */
-    private static final class PillButton extends JButton {
+    static class PillButton extends JButton {
         private static final long serialVersionUID = 1L;
         final boolean primary;
         PillButton(String name, String text, boolean primary) {
@@ -656,17 +720,17 @@ public final class SetupPanel extends JPanel {
      */
     private final class BoardPreview extends JPanel {
         private static final long serialVersionUID = 1L;
-        private Difficulty shown = Difficulty.EASY, previous;
+        private GameSettings shown = GameSettings.of(Difficulty.EASY), previous;
         private float mix = 1;
         private final Timer anim = new Timer(16, e -> { mix = Math.min(1, mix + 0.08f); repaint(); if (mix >= 1) ((Timer) e.getSource()).stop(); });
         BoardPreview() { setOpaque(false);
-            setPreferredSize(new Dimension(420, 330)); setMinimumSize(new Dimension(220, 180));
+            setPreferredSize(new Dimension(420, 330)); setMinimumSize(new Dimension(220, 130));
             getAccessibleContext().setAccessibleName("Board preview");
         }
-        void showLevel(Difficulty d) {
-            if (d == shown) { repaint(); return; }
-            previous = shown; shown = d; mix = 0; anim.restart();
-            getAccessibleContext().setAccessibleDescription(d + " board");
+        void show(GameSettings rules) {
+            if (rules.equals(shown)) { repaint(); return; }
+            previous = shown; shown = rules; mix = 0; anim.restart();
+            getAccessibleContext().setAccessibleDescription(rules.custom() ? "Custom game: " + rules.summary() : rules.board() + " board");
         }
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();

@@ -16,6 +16,10 @@ final class TableArt {
 
     /** The board tilted as if seen from a chair at the table, with its shadow, centred in a w×h area. */
     static void paintTilted(Graphics2D g, float w, float h, Difficulty level, float alpha, ToIntFunction<PlayerColor> seatOf) {
+        paintTilted(g, w, h, Model.GameSettings.of(level), alpha, seatOf);
+    }
+    /** The same, for a game's rules: a custom game shows its own number of question and surprise squares. */
+    static void paintTilted(Graphics2D g, float w, float h, Model.GameSettings rules, float alpha, ToIntFunction<PlayerColor> seatOf) {
         float side = Math.min(w * 0.74f, h * 1.05f);
         float sy = h * 0.47f + side * 0.36f;
         g.setPaint(new RadialGradientPaint(new Point2D.Float(w / 2, sy), side * 0.62f, new float[]{0f, 1f},
@@ -25,7 +29,7 @@ final class TableArt {
         g.translate(w / 2, h * 0.47f);
         g.scale(1, 0.62);
         g.rotate(Math.toRadians(-8));
-        paint(g, level, side, alpha, seatOf);
+        paint(g, rules, side, alpha, seatOf);
         g.setTransform(before);
     }
 
@@ -35,6 +39,10 @@ final class TableArt {
  * and seat 1 gets a small brass star.
  */
 static void paint(Graphics2D g, Difficulty level, float side, float alpha, ToIntFunction<PlayerColor> seatOf) {
+    paint(g, Model.GameSettings.of(level), side, alpha, seatOf);
+}
+static void paint(Graphics2D g, Model.GameSettings rules, float side, float alpha, ToIntFunction<PlayerColor> seatOf) {
+        Difficulty level = rules.board();
         Composite before = g.getComposite();
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0, Math.min(1, alpha))));
         float half = side / 2, frame = side * 0.045f;
@@ -77,7 +85,7 @@ static void paint(Graphics2D g, Difficulty level, float side, float alpha, ToInt
             }
         }
         // track: rings and the classic cross
-        for (int[] cell : cells(n, d, level)) {
+        for (int[] cell : cells(n, d, level, marks(rules))) {
             Color fill = switch (cell[2]) {
                 case 1 -> BRASS; case 2 -> Theme.piece(PlayerColor.GREEN); case 3 -> Theme.piece(PlayerColor.YELLOW);
                 case 4 -> Theme.piece(PlayerColor.RED); case 5 -> new Color(0x2B2238); default -> CREAM;
@@ -106,7 +114,36 @@ static void paint(Graphics2D g, Difficulty level, float side, float alpha, ToInt
     }
 
     /** Track cells of a preview board: {column, row, kind}; kind 0 path, 1 safe, 2-4 question (easy/medium/hard), 5 surprise. */
-    static List<int[]> cells(int n, int d, Difficulty level) {
+    static List<int[]> cells(int n, int d, Difficulty level) { return cells(n, d, level, marks(Model.GameSettings.of(level))); }
+
+    /**
+     * Special squares for the picture, {route index, kind}. A level keeps its fixed, even spread; custom rules
+     * spread their own safe, question and surprise squares evenly round the route (the game places them at random).
+     */
+    static int[][] marks(Model.GameSettings rules) {
+        if (!rules.custom()) return marks(rules.board());
+        int[] counts = {4 * (rules.board().ordinal() + 1), rules.easyQuestions(), rules.mediumQuestions(), rules.hardQuestions(), rules.surprises()};
+        List<Integer> kinds = new ArrayList<>();
+        for (boolean added = true; added; ) {   // round robin, so the kinds mix along the route
+            added = false;
+            for (int k = 0; k < counts.length; k++) if (counts[k] > 0) { counts[k]--; kinds.add(k + 1); added = true; }
+        }
+        int size = rules.squares(), total = kinds.size();
+        int[][] marks = new int[total][];
+        for (int i = 0; i < total; i++) marks[i] = new int[]{(int) ((i + 0.5) * size / total), kinds.get(i)};
+        return marks;
+    }
+
+    private static int[][] marks(Difficulty level) {
+        return switch (level) {   // a fixed, even spread for the picture (the game places them at random)
+            case EASY -> new int[][]{{9, 1}, {22, 1}, {35, 1}, {48, 1}};
+            case MEDIUM -> new int[][]{{5,1},{20,1},{37,1},{52,1},{75,1},{90,1},{101,1},{110,1},{12,2},{70,2},{30,3},{96,3},{46,4},{108,4},{58,5},{84,5}};
+            case HARD -> new int[][]{{6,1},{21,1},{38,1},{55,1},{70,1},{90,1},{110,1},{128,1},{141,1},{160,1},{170,1},{182,1},
+                {13,2},{77,2},{150,2},{31,3},{100,3},{165,3},{48,4},{120,4},{176,4},{62,5},{95,5},{135,5}};
+        };
+    }
+
+    static List<int[]> cells(int n, int d, Difficulty level, int[][] marks) {
         int[][] easy = {{0,6},{1,6},{2,6},{3,6},{4,6},{5,6},{6,5},{6,4},{6,3},{6,2},{6,1},{6,0},{7,0},{8,0},{8,1},{8,2},{8,3},{8,4},{8,5},{9,6},{10,6},{11,6},{12,6},{13,6},{14,6},{14,7},{14,8},{13,8},{12,8},{11,8},{10,8},{9,8},{8,9},{8,10},{8,11},{8,12},{8,13},{8,14},{7,14},{6,14},{6,13},{6,12},{6,11},{6,10},{6,9},{5,8},{4,8},{3,8},{2,8},{1,8},{0,8},{0,7}};
         List<int[]> route = new ArrayList<>();
         for (int layer = 0; layer < d; layer++) {
@@ -117,12 +154,6 @@ static void paint(Graphics2D g, Difficulty level, float side, float alpha, ToInt
             for (int y = hi - 1; y > lo; y--) route.add(new int[]{lo, y, 0});
         }
         for (int[] p : easy) route.add(new int[]{p[0] + d, p[1] + d, 0});
-        int[][] marks = switch (level) {   // a fixed, even spread for the picture (the game places them at random)
-            case EASY -> new int[][]{{9, 1}, {22, 1}, {35, 1}, {48, 1}};
-            case MEDIUM -> new int[][]{{5,1},{20,1},{37,1},{52,1},{75,1},{90,1},{101,1},{110,1},{12,2},{70,2},{30,3},{96,3},{46,4},{108,4},{58,5},{84,5}};
-            case HARD -> new int[][]{{6,1},{21,1},{38,1},{55,1},{70,1},{90,1},{110,1},{128,1},{141,1},{160,1},{170,1},{182,1},
-                {13,2},{77,2},{150,2},{31,3},{100,3},{165,3},{48,4},{120,4},{176,4},{62,5},{95,5},{135,5}};
-        };
         for (int[] m : marks) if (m[0] < route.size()) route.get(m[0])[2] = m[1];
         return route;
     }

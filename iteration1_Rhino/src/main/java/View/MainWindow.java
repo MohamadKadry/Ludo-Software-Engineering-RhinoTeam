@@ -17,6 +17,7 @@ public final class MainWindow extends JFrame {
     private final HistoryPanel history;
     private final AdminPanel admin;
     private final TutorialPanel tutorial;
+    private final CustomGamePanel custom;
     /** "Continue saved game" on the home screen, and the space under it; hidden when nothing is saved. */
     private JButton resume;
     private Component resumeGap;
@@ -50,7 +51,11 @@ private Runnable nextQuestion;
         history = new HistoryPanel(actions);
         admin = new AdminPanel(actions);
         tutorial = new TutorialPanel(actions);
-        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history"); content.add(admin, "admin"); content.add(tutorial, "tutorial");
+        // "Your own rules": opened from the Custom token on the setup screen, which then plays the chosen rules.
+        custom = new CustomGamePanel(rules -> { setup.useCustom(rules); setup.clearError(); cards.show(content, "setup"); },
+            () -> cards.show(content, "setup"), setup::seatOf);
+        setup.onCustomize(this::showCustom);
+        content.add(home(actions), "home"); content.add(setup, "setup"); content.add(game, "game"); content.add(history, "history"); content.add(admin, "admin"); content.add(tutorial, "tutorial"); content.add(custom, "custom");
         timer = new Timer(1000, e -> actions.refreshClock());
         Rectangle usable = usableArea(getGraphicsConfiguration());
         Rectangle place = placement(usable, PREFERRED_SIZE, MINIMUM_SIZE);
@@ -230,7 +235,14 @@ private Runnable nextQuestion;
     }
     HistoryPanel historyPanel() { return history; }
     public void showSetup() { timer.stop(); setup.clearError(); cards.show(content, "setup"); }
+    /** "Your own rules" for a custom game, showing the rules chosen last time (or a starting point). */
+    public void showCustom() { timer.stop(); custom.edit(setup.customRules()); cards.show(content, "custom"); }
+    CustomGamePanel customPanel() { return custom; }
+    GamePanel gamePanel() { return game; }
+    SetupPanel setupPanel() { return setup; }
     public void showSetupError(String message) { setup.showError(message); }
+/** The level name shown on the board screen: "Easy", "Medium", "Hard" or "Custom". */
+public void showGameLabel(String label) { game.setLevelName(label); }
 public void showGame(GameSnapshot snapshot) {
     endDialogShown = false;
     nextQuestion = null;
