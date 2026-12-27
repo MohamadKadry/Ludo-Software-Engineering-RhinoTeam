@@ -41,6 +41,40 @@ class ExitGameUiTest {
         return asked;
     }
 
+    @Test void exitDuringSelectionResumesBeforeTheRoll() throws Exception {
+        ControllerUiTest.edt(() -> {
+            controller.roll();
+            assertEquals(TurnPhase.AWAITING_SELECTION, controller.snapshot().phase());
+            return null;
+        });
+        assertTrue(clickExitAndAnswer(1)[0]);
+        ControllerUiTest.edt(() -> {
+            controller.continueGame();
+            assertEquals(TurnPhase.READY_TO_ROLL, controller.snapshot().phase());
+            assertEquals(0, controller.snapshot().consecutiveSixes());
+            return null;
+        });
+    }
+
+    @Test void keepSavedGameCancelsReplacement() throws Exception {
+        clickExitAndAnswer(1);
+        String summary = controller.savedGameSummary();
+        boolean[] prompted = {false};
+        Timer cancel = new Timer(50, e -> {
+            for (Window w : Window.getWindows())
+                if (w instanceof JDialog d && d.isShowing() && "dialog_New_game".equals(d.getName())) {
+                    prompted[0] = true;
+                    ((JButton) ControllerUiTest.find(d.getContentPane(), "dialogOption0")).doClick();
+                }
+        });
+        cancel.start();
+        try { ControllerUiTest.edt(() -> { controller.newGame(); return null; }); }
+        finally { cancel.stop(); }
+        assertTrue(prompted[0]);
+        assertNotNull(summary);
+        assertEquals(summary, controller.savedGameSummary());
+    }
+
     @Test void theBoardHasExitInsteadOfNewGame() throws Exception {
         ControllerUiTest.edt(() -> {
             JButton exit = in("exitGame");

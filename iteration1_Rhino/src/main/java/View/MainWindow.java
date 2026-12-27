@@ -279,10 +279,14 @@ public void display(GameSnapshot snapshot) {
     /** Turns piece movement animation on or off (tests that play a whole game in one go turn it off). */
     public void setAnimated(boolean animated) { game.setAnimated(animated); }
     /** "Are you sure?" before leaving a game for the main menu; true when the player chooses Exit. */
-    public boolean confirmExit() {
-        return choose("Exit game", "Are you sure you want to exit?",
-            text("You will go back to the main menu. The game is saved, so you can continue it later with Continue saved game.", Theme.MUTED),
-            new String[]{"Keep playing", "Exit"}, 1) == 1;
+    public boolean confirmExit(boolean pending, boolean saved) {
+        String message = !saved
+            ? "Could not save your latest progress. If you exit, you may lose progress."
+            : pending
+                ? "This roll is unfinished. Continue saved game will take you back to before this roll. Finish the move first to keep it."
+                : "Your progress is saved. Choose Continue saved game on the main menu to resume here.";
+        return choose("Exit game", "Are you sure you want to exit?", text(message),
+            new String[]{"Keep playing", "Exit"}, saved && !pending ? 1 : 0) == 1;
     }
     public boolean confirmNewGame() {
         return choose("Start a new game", "Leave this game?", text("Set up a new game? The current game will be lost.", Theme.MUTED),

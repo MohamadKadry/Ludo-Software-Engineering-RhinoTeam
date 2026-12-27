@@ -114,8 +114,9 @@ public void newGame() {
         if (turns == null || turns.snapshot().finished()) { turns = null; window.showHome(); return; }
         boolean wasPaused = paused();
         if (!wasPaused) clock.pause();
-        if (!window.confirmExit()) { if (!wasPaused) clock.resume(); refreshClock(); return; }
-        save();
+        boolean pending = !turns.canSave();
+        boolean saved = pending ? !saveFailed && saves.exists() : save();
+        if (!window.confirmExit(pending, saved)) { if (!wasPaused) clock.resume(); refreshClock(); return; }
         turns = null;
         window.showPaused(false);
         window.showHome();
@@ -180,6 +181,7 @@ public void newGame() {
         turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
             new QuestionService(questionBank(), new Random()), new MovementService(), clock);
         turns.restoreTurn(saved.turn());
+        saveFailed = false;
         settings = rules; boardSeed = saved.boardSeed(); recorded = false;
         try { startedAt = java.time.LocalDateTime.parse(saved.startedAt()); }
         catch (RuntimeException e) { startedAt = java.time.LocalDateTime.now().withNano(0); }
@@ -188,18 +190,23 @@ public void newGame() {
         window.showGame(turns.snapshot());
     }
 
+    private boolean saveFailed;
+
     /** Saves the game in progress when a roll is next; a finished game is no longer kept. */
-    private void save() {
-        if (turns == null) return;
+    private boolean save() {
+        if (turns == null) return false;
         GameSnapshot s = turns.snapshot();
         try {
-            if (s.finished()) { saves.delete(); return; }
-            if (!turns.canSave()) return;   // a question, surprise or piece choice is open: keep the save from before the roll
+            if (s.finished()) { saves.delete(); return false; }
+            if (!turns.canSave()) return false;   // a question, surprise or piece choice is open: keep the save from before the roll
             List<SavedGame.SavedPlayer> players = s.players().stream().map(p -> new SavedGame.SavedPlayer(p.name(), p.color(),
                 p.pieces().stream().map(GameSnapshot.PieceView::progress).toList())).toList();
             saves.save(new SavedGame(settings, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn()));
+            saveFailed = false;
+            return true;
         } catch (RuntimeException e) {
-            // Saving is a convenience: a full disk or a read-only folder must never stop the game.
+            saveFailed = true;
+            return false;
         }
     }
 
