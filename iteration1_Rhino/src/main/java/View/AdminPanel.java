@@ -30,9 +30,6 @@ import java.util.Locale;
  */
 public final class AdminPanel extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final Color ROW = new Color(0x15372A), ROW_ALT = new Color(0x123124),
-            ROW_SELECTED = new Color(0x22513C),
-            HEAD = new Color(0x0F2A1F), OK = new Color(0x9BE3B4);
     private static final String[] LEVEL_NAMES = { "Easy", "Medium", "Hard" };
 
     private final GameActions actions;
@@ -66,7 +63,7 @@ public final class AdminPanel extends JPanel {
         header.setOpaque(false);
         header.setBorder(new EmptyBorder(14, 32, 6, 32));
         header.add(MainWindow.brand(12f, 18), BorderLayout.WEST);
-        JLabel title = Theme.label("QUESTION MANAGEMENT  ·  ADMIN", 12.5f, Fonts.Weight.MEDIUM, new Color(0xC9B07A));
+        JLabel title = Theme.label("QUESTION MANAGEMENT  ·  ADMIN", 12.5f, Fonts.Weight.MEDIUM, Theme.SAND);
         title.setHorizontalAlignment(SwingConstants.CENTER);
         header.add(title, BorderLayout.CENTER);
         JButton logout = Theme.button("adminLogout", "Log out", Theme.Kind.GHOST);
@@ -84,7 +81,7 @@ public final class AdminPanel extends JPanel {
                 actions.adminLogout();
             }
         });
-        header.add(logout, BorderLayout.EAST);
+        header.add(ThemeSwitch.withToggle(logout), BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
         save = Theme.button("adminSave", "Save question", Theme.Kind.PRIMARY);
@@ -184,7 +181,7 @@ public final class AdminPanel extends JPanel {
     public void message(String text, boolean error) {
         status.setText(text == null ? " " : text);
         status.setToolTipText(text);
-        status.setForeground(error ? Theme.ERROR : OK);
+        status.setForeground(error ? Theme.ERROR : Theme.OK);
     }
 
     /** Selects a question in the table and loads it into the editor. */
@@ -236,7 +233,7 @@ public final class AdminPanel extends JPanel {
         search.setPreferredSize(new Dimension(10, 38));
         JPanel find = new JPanel(new BorderLayout(10, 0));
         find.setOpaque(false);
-        JLabel searchLabel = Theme.label("SEARCH", 11f, Fonts.Weight.SEMIBOLD, new Color(0xC9B07A));
+        JLabel searchLabel = Theme.label("SEARCH", 11f, Fonts.Weight.SEMIBOLD, Theme.SAND);
         searchLabel.setLabelFor(search);
         find.add(searchLabel, BorderLayout.WEST);
         find.add(search, BorderLayout.CENTER);
@@ -246,7 +243,7 @@ public final class AdminPanel extends JPanel {
         styleTable();
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE_SOFT));
-        scroll.getViewport().setBackground(ROW);
+        scroll.getViewport().setBackground(Theme.ROW);
         col.add(scroll, BorderLayout.CENTER);
         col.add(counts, BorderLayout.SOUTH);
         return col;
@@ -282,7 +279,7 @@ public final class AdminPanel extends JPanel {
         table.setShowGrid(false);
         table.setIntercellSpacing(new Dimension(0, 0));
         table.setRowHeight(38);
-        table.setBackground(ROW);
+        table.setBackground(Theme.ROW);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
         table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
@@ -296,8 +293,8 @@ public final class AdminPanel extends JPanel {
                 setFont(column >= 2 ? Fonts.forText(text, Fonts.Weight.MEDIUM, 14f)
                         : Fonts.ui(Fonts.Weight.REGULAR, 13.5f));
                 setText(column >= 2 ? Bidi.isolate(text) : text);
-                setForeground(column == 0 ? Theme.MUTED : column == 3 ? new Color(0xBFE6C9) : Theme.TEXT);
-                setBackground(selected ? ROW_SELECTED : row % 2 == 0 ? ROW : ROW_ALT);
+                setForeground(column == 0 ? Theme.MUTED : column == 3 ? Theme.OK_SOFT : Theme.TEXT);
+                setBackground(selected ? Theme.ROW_SELECTED : row % 2 == 0 ? Theme.ROW : Theme.ROW_ALT);
                 setBorder(new EmptyBorder(0, 12, 0, 8));
                 setToolTipText(column >= 2 ? text : null);
                 return this;
@@ -308,7 +305,7 @@ public final class AdminPanel extends JPanel {
         head.setDefaultRenderer((t, value, selected, focus, row, column) -> {
             JLabel l = new JLabel(String.valueOf(value).toUpperCase(Locale.ROOT));
             l.setOpaque(true);
-            l.setBackground(HEAD);
+            l.setBackground(Theme.HEAD);
             l.setForeground(Theme.BRASS_LIGHT);
             l.setFont(Fonts.ui(Fonts.Weight.SEMIBOLD, 11.5f));
             l.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BRASS),
@@ -342,9 +339,9 @@ public final class AdminPanel extends JPanel {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 Shape plate = SetupPanel.plate(0.5f, 0.5f, getWidth() - 1, getHeight() - 1, 4, 22);
-                g.setColor(new Color(255, 255, 255, 14));
+                g.setColor(Theme.glass(14));
                 g.fill(plate);
-                g.setColor(new Color(226, 194, 122, 70));
+                g.setColor(Theme.trim(70));
                 g.draw(plate);
                 g.dispose();
             }
@@ -544,7 +541,7 @@ public final class AdminPanel extends JPanel {
     // ------------------------------------------------------------------ helpers
 
     private static JLabel caption(String text) {
-        return Theme.label(text, 11f, Fonts.Weight.SEMIBOLD, new Color(0xC9B07A));
+        return Theme.label(text, 11f, Fonts.Weight.SEMIBOLD, Theme.SAND);
     }
 
     private static JToggleButton toggle(String name, String text) {
@@ -554,6 +551,7 @@ public final class AdminPanel extends JPanel {
         b.setFocusPainted(false);
         b.setContentAreaFilled(false);
         b.setBorderPainted(false);
+        b.setRolloverEnabled(true);   // hover effect also on macOS
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setPreferredSize(new Dimension(Math.max(64, b.getPreferredSize().width + 10), 34));
         b.setMinimumSize(new Dimension(56, 34));
@@ -571,9 +569,9 @@ public final class AdminPanel extends JPanel {
                     g.setPaint(new GradientPaint(0, 0, Theme.BRASS_TOP, 0, c.getHeight(), Theme.BRASS_LOW));
                     g.fill(r);
                 } else {
-                    g.setColor(new Color(255, 255, 255, over ? 22 : 8));
+                    g.setColor(Theme.glass(over ? 22 : 8));
                     g.fill(r);
-                    g.setColor(new Color(226, 194, 122, 110));
+                    g.setColor(Theme.trim(110));
                     g.draw(r);
                 }
                 g.setFont(c.getFont());
@@ -656,7 +654,7 @@ public final class AdminPanel extends JPanel {
                 g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawPolyline(new int[] { x + 6, x + 10, x + 16 }, new int[] { y + 11, y + 15, y + 7 }, 3);
             } else {
-                g.setColor(new Color(226, 194, 122, 130));
+                g.setColor(Theme.trim(130));
                 g.setStroke(new BasicStroke(1.5f));
                 g.drawOval(x + 1, y + 1, 20, 20);
             }

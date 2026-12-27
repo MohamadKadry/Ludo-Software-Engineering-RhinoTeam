@@ -23,6 +23,8 @@ public final class BoardPanel extends JPanel {
         WOOD_DARK = new Color(0x3B2616), BRASS = new Color(0xB08D3C), BRASS_LIGHT = new Color(0xE2C27A),
         TILE = new Color(0xF6F0DC), TILE_EDGE = new Color(176, 141, 60, 115), INK = new Color(0x1D2433);
     private GameSnapshot snapshot;
+    @SuppressWarnings("unused")
+
     private final BiConsumer<Integer, Integer> selection;
     private transient List<Hit> hits = new ArrayList<>();
     private record Hit(Shape shape, int player, int piece, String text, boolean movable) { }
@@ -32,6 +34,8 @@ public final class BoardPanel extends JPanel {
     private transient Cell hovered;
     private final javax.swing.Timer pulse;
     private float phase;
+    /** True after a quiet spell: the pieces the player can move send out a brass ripple (see IdleHint). */
+    private boolean idleHint;
     /** Pieces walking square by square to their new place; empty when nothing moves. */
     private final transient List<Walk> walks = new ArrayList<>();
     private final javax.swing.Timer walker;
@@ -53,6 +57,7 @@ public final class BoardPanel extends JPanel {
         });
         addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
+                if (paused) return;
                 for (int i = hits.size() - 1; i >= 0; i--) {
                     Hit hit = hits.get(i);
                     if (hit.shape.contains(e.getPoint())) { selection.accept(hit.player, hit.piece); return; }
@@ -87,6 +92,47 @@ public final class BoardPanel extends JPanel {
         if (animated && isShowing() && before != null && snapshot != null && before.board() == snapshot.board()) planWalks(before, snapshot);
         if (walks.isEmpty()) { walker.stop(); settle(); } else if (!walker.isRunning()) walker.start();
         updatePulse(); repaint();
+    }
+
+    /** Turns the "your move" ripple around the movable pieces on or off. */
+    void setIdleHint(boolean on) {
+        if (idleHint == on) return;
+        idleHint = on;
+        repaint();
+    }
+
+    boolean idleHint() { return idleHint; }
+
+    private boolean paused;
+
+    /** Covers the board with a "Paused" sign and ignores clicks on pieces until Resume. */
+    void setPaused(boolean on) {
+        if (paused == on) return;
+        paused = on;
+        repaint();
+    }
+
+    @Override public void paint(Graphics graphics) {
+        super.paint(graphics);
+        if (!paused) return;
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(new Color(10, 22, 16, 170));
+        g.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 30, 30));
+        int w = 300, h = 120, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
+        Shape card = new RoundRectangle2D.Float(x, y, w, h, 18, 18);
+        g.setColor(Theme.PANEL); g.fill(card);
+        g.setColor(Theme.BRASS_LIGHT); g.setStroke(new BasicStroke(1.5f)); g.draw(card);
+        // two pause bars, then the words
+        g.setColor(Theme.TEXT);
+        g.fill(new RoundRectangle2D.Float(x + 30, y + 36, 12, 48, 4, 4));
+        g.fill(new RoundRectangle2D.Float(x + 50, y + 36, 12, 48, 4, 4));
+        g.setFont(Fonts.ui(Fonts.Weight.BOLD, 26f));
+        g.drawString("Paused", x + 86, y + 62);
+        g.setColor(Theme.MUTED); g.setFont(Fonts.ui(Fonts.Weight.REGULAR, 13f));
+        g.drawString("Press Resume to go on", x + 88, y + 86);
+        g.dispose();
     }
 
     /** Runs {@code action} once every piece has arrived: now if nothing is walking. */
@@ -496,6 +542,20 @@ public final class BoardPanel extends JPanel {
             g.draw(new Ellipse2D.Double(cx - ring, cy - ring, 2 * ring, 2 * ring));
             g.setColor(Color.WHITE); g.setStroke(new BasicStroke((float) Math.max(1.4, radius * 0.08)));
             g.draw(new Ellipse2D.Double(cx - ring + 2.5, cy - ring + 2.5, 2 * ring - 5, 2 * ring - 5));
+            if (idleHint) {
+                // "Your move": a brass ring grows out of the piece and fades, once a second, and the piece flashes.
+                double ripple = radius * (1.7 + 1.3 * phase);
+                int fade = Math.round(235 * (1 - phase));
+                Ellipse2D wave2 = new Ellipse2D.Double(cx - ripple, cy - ripple, 2 * ripple, 2 * ripple);
+                g.setColor(new Color(0x2A, 0x2F, 0x3A, fade));   // dark edge: visible on every castle colour
+                g.setStroke(new BasicStroke((float) Math.max(4, radius * 0.3)));
+                g.draw(wave2);
+                g.setColor(new Color(0xF7, 0xD4, 0x6A, fade));   // brass centre line
+                g.setStroke(new BasicStroke((float) Math.max(2, radius * 0.14)));
+                g.draw(wave2);
+                g.setColor(new Color(0xFF, 0xF4, 0xC8, (int) (120 * (1 - wave))));
+                g.fill(new Ellipse2D.Double(cx - ring, cy - ring, 2 * ring, 2 * ring));
+            }
         }
         String number = Integer.toString(piece.id() + 1);
         SoldierPiece.paint(g, color, cx, cy - radius * 0.12, radius, piece.id() + 1);

@@ -10,12 +10,16 @@ import java.util.function.IntConsumer;
 public final class QuestionPanel extends JPanel {
 
     private final JTextArea questionText = new JTextArea("No active question");
+    private final JLabel title;
 
     private final JButton[] answers = new JButton[4];
 
     private final JTextArea feedback = new JTextArea("Waiting for a question...");
     private boolean answered = false;
     private IntConsumer answerHandler;
+    /** The answer the player clicked but has not confirmed yet (-1: none). */
+    private int chosen = -1;
+    private IntConsumer choiceListener = i -> { };
 
     public QuestionPanel() {
 
@@ -24,7 +28,7 @@ public final class QuestionPanel extends JPanel {
         setOpaque(false);
         setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        JLabel title = Theme.label(
+        title = Theme.label(
                 "Educational Question", 18, true);
 
         questionText.setEditable(false);
@@ -101,22 +105,84 @@ public final class QuestionPanel extends JPanel {
 
         answerHandler = Objects.requireNonNull(handler);
         answered = false;
+        chosen = -1;
 
         questionText.setText(question);
-        feedback.setText("Select one answer.");
+        // Take the colours of the current mode: this panel is outside any window while the mode is switched.
+        questionText.setForeground(Theme.TEXT);
+        title.setForeground(Theme.BRASS_LIGHT);
+        feedback.setText("Select one answer, then press Confirm answer.");
         feedback.setForeground(Theme.MUTED);
 
         for (int i = 0; i < 4; i++) {
 
             answers[i].setText(choices.get(i));
             answers[i].setToolTipText(choices.get(i));
+            answers[i].putClientProperty("rhino.selected", false);
             answers[i].setEnabled(true);
         }
     }
 
+    /** Called with the answer index each time the player picks (or changes) an answer, before confirming. */
+    public void setChoiceListener(IntConsumer listener) {
+        choiceListener = listener == null ? i -> { } : listener;
+    }
+
+    /**
+     * Clicking an answer only marks it. Nothing is sent and no result is shown until the player
+     * confirms, so a mis-click can still be changed.
+     */
     private void selectAnswer(int index) {
 
         if (answered || answerHandler == null) {
+            return;
+        }
+
+        chosen = index;
+        for (int i = 0; i < answers.length; i++) {
+            answers[i].putClientProperty("rhino.selected", i == index);
+            answers[i].repaint();
+        }
+        feedback.setText("Your choice: " + answers[index].getToolTipText()
+                + "\nPress Confirm answer to submit it, or pick another answer.");
+        feedback.setCaretPosition(0);
+        feedback.setForeground(Theme.MUTED);
+        choiceListener.accept(index);
+    }
+
+    /** True once an answer has been picked (it may still be changed until it is confirmed). */
+    public boolean hasChoice() { return chosen >= 0 && !answered; }
+
+    /** True once the chosen answer has been confirmed and sent. */
+    public boolean isAnswered() { return answered; }
+
+    /**
+     * Time ran out: the answers lock and {@code wrongIndex} is sent, so the game treats it exactly
+     * like a wrong answer. A picked but unconfirmed answer does not count.
+     */
+    public void timeUp(int wrongIndex) {
+
+        if (answered || answerHandler == null) {
+            return;
+        }
+
+        chosen = -1;
+        answered = true;
+
+        for (JButton answer : answers) {
+            answer.putClientProperty("rhino.selected", false);
+            answer.setEnabled(false);
+        }
+
+        feedback.setText("Time's up.");
+
+        answerHandler.accept(wrongIndex);
+    }
+
+    /** Sends the chosen answer. Does nothing if no answer is chosen or it was already sent. */
+    public void confirmChoice() {
+
+        if (answered || answerHandler == null || chosen < 0) {
             return;
         }
 
@@ -128,7 +194,7 @@ public final class QuestionPanel extends JPanel {
 
         feedback.setText("Answer submitted.");
 
-        answerHandler.accept(index);
+        answerHandler.accept(chosen);
     }
 
     /**
@@ -146,13 +212,14 @@ public final class QuestionPanel extends JPanel {
         }
         feedback.setText(message);
         feedback.setCaretPosition(0);
-        feedback.setForeground(correct ? new Color(0x9BE3B4) : Theme.ERROR);
+        feedback.setForeground(correct ? Theme.OK : Theme.ERROR);
     }
 
     public void clearQuestion() {
 
         answered = false;
         answerHandler = null;
+        chosen = -1;
 
         questionText.setText("No active question");
         feedback.setText("Waiting for a question...");

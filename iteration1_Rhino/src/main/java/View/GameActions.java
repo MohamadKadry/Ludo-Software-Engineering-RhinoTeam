@@ -11,6 +11,8 @@ public interface GameActions {
     void mainMenu();
 
     void startGame(List<PlayerSpec> players, Difficulty difficulty);
+    /** Starts a game with custom rules (board, question and surprise squares, timer, dice). */
+    default void startGame(List<PlayerSpec> players, Model.GameSettings settings) { startGame(players, settings.board()); }
 
     void roll();
 
@@ -22,6 +24,16 @@ public interface GameActions {
 
     /** Opens the list of finished games. */
     default void history() { }
+    /** True when a saved game can be continued. */
+    default boolean hasSavedGame() { return false; }
+    /** A short description of the saved game (players, level, time), or null. */
+    default String savedGameSummary() { return null; }
+    /** Continues the saved game. */
+    default void continueGame() { }
+    /** Leaves the game (after asking) and goes back to the main menu. */
+    default void exitGame() { mainMenu(); }
+    /** Opens the "How to play" tutorial. */
+    default void howToPlay() { }
 
     // Question management (admin only). The controller checks the admin session on every call.
     /** Asks for the admin password (or to choose one on first use), then opens question management. */
@@ -44,4 +56,8 @@ public interface GameActions {
     default boolean soundOn() { return false; }
     /** Turns sound effects on or off. */
     default void setSoundOn(boolean on) { }
+    /** True while the game is paused. */
+    default boolean paused() { return false; }
+    /** Pauses or resumes the game: the clock and the question timer stop, and no move can be made. */
+    default void setPaused(boolean on) { }
 }

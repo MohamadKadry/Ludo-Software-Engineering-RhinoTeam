@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @Tag("gui")
 class UiLayoutTest {
-    static final String[] ESSENTIAL = {"roll", "piece0", "piece1", "piece2", "piece3", "dieResult", "currentPlayer", "gameClock", "gameStatus", "newGameFromBoard", "board"};
+    static final String[] ESSENTIAL = {"roll", "piece0", "piece1", "piece2", "piece3", "dieResult", "currentPlayer", "gameClock", "gameStatus", "exitGame", "board"};
     private GameController controller;
 
     static <T> T edt(Callable<T> action) throws Exception { FutureTask<T> f = new FutureTask<>(action); SwingUtilities.invokeAndWait(f); return f.get(); }

@@ -23,4 +23,16 @@ public interface DiceStrategy {
             case HARD -> new UltraBoostDiceStrategy(stepDie, boostDie.apply(DiceKind.ULTRABOOST.boostFaces()));
         };
     }
+
+    /** Picks the strategy for a chosen set of dice (custom games): the step die, plus Boost, UltraBoost or both. */
+    static DiceStrategy forKind(DiceKind kind, Die stepDie, IntFunction<Die> boostDie) {
+        Objects.requireNonNull(kind, "kind"); Objects.requireNonNull(boostDie, "boostDie");
+        return switch (kind) {
+            case STANDARD -> new StandardDiceStrategy(stepDie);
+            case BOOST -> new BoostDiceStrategy(stepDie, boostDie.apply(DiceKind.BOOST.boostFaces()));
+            case ULTRABOOST -> new UltraBoostDiceStrategy(stepDie, boostDie.apply(DiceKind.ULTRABOOST.boostFaces()));
+            case BOOST_ULTRA -> new BoostUltraDiceStrategy(stepDie, boostDie.apply(DiceKind.BOOST.boostFaces()),
+                boostDie.apply(DiceKind.ULTRABOOST.boostFaces()));
+        };
+    }
 }

@@ -29,6 +29,15 @@ public final class GameState {
             }
         }
     }
+    /** Puts back a saved ranking and turn (see SavedGame). */
+    void restore(java.util.List<Integer> savedRanking, int current) {
+        ranking.clear();
+        for (int id : savedRanking) {
+            if (id < 0 || id >= players.size() || ranking.contains(id)) throw new IllegalArgumentException("Invalid saved ranking.");
+            ranking.add(id);
+        }
+        currentPlayer = current;
+    }
     void advancePlayer() {
         if (finished()) return;
         do { currentPlayer = (currentPlayer + 1) % players.size(); }

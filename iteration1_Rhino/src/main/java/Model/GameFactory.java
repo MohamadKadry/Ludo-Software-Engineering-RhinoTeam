@@ -7,6 +7,12 @@ public final class GameFactory {
     private GameFactory() { }
     public static GameState create(List<PlayerSpec> specs, Difficulty difficulty, RandomGenerator random) {
         if (difficulty == null) throw new IllegalArgumentException("Choose a difficulty.");
+        return create(specs, GameSettings.of(difficulty), random);
+    }
+
+    /** A game with the given rules (a level's own rules, or custom ones). */
+    public static GameState create(List<PlayerSpec> specs, GameSettings settings, RandomGenerator random) {
+        if (settings == null) throw new IllegalArgumentException("Choose a difficulty.");
         if (specs == null || specs.size() < 2 || specs.size() > 4)
             throw new IllegalArgumentException("Choose between 2 and 4 players.");
         EnumSet<PlayerColor> colors = EnumSet.noneOf(PlayerColor.class);
@@ -23,6 +29,6 @@ public final class GameFactory {
             if (!colors.add(spec.color())) throw new IllegalArgumentException("Each player needs a different color. " + spec.color().label() + " is already selected.");
             players.add(new Player(i, spec.name().strip(), spec.color()));
         }
-        return new GameState(players, BoardFactory.forDifficulty(difficulty).createBoard(random));
+        return new GameState(players, BoardFactory.create(settings, random));
     }
 }

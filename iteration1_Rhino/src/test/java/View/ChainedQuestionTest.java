@@ -47,7 +47,8 @@ class ChainedQuestionTest {
             for (Window w : Window.getWindows()) {
                 if (!(w instanceof JDialog d) || !d.isShowing() || !"questionDialog".equals(d.getName())) continue;
                 JButton cont = (JButton) find(d.getContentPane(), "continueQuestion");
-                if (cont.isEnabled()) { p.events.add("read result in " + d.getTitle()); cont.doClick(); }
+                if (cont.isEnabled() && "Confirm answer".equals(cont.getText())) cont.doClick();   // confirm the picked answer
+                else if (cont.isEnabled()) { p.events.add("read result in " + d.getTitle()); cont.doClick(); }
                 else { p.events.add("asked in " + d.getTitle()); ((JButton) find(d.getContentPane(), "answer0")).doClick(); }
             }
         });

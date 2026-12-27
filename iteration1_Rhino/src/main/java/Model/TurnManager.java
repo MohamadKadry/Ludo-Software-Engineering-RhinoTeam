@@ -26,6 +26,8 @@ public final class TurnManager {
     private boolean bonusRollNext, inBonusRoll, sixPendingAfterBonus;
     private List<PieceRef> surpriseTargets = List.of();
     private int surpriseSteps, surpriseRoll;
+    @SuppressWarnings("unused")
+
     private int surpriseChooser;              // who picks the piece for "send an opponent back"
     /** Opponents who got the UltraBoost extra turn from a surprise during someone else's turn: they get it when their turn starts. */
     private final Set<Integer> ultraTurnOnStart = new HashSet<>();
@@ -107,6 +109,9 @@ public final class TurnManager {
     /** "4" for the standard dice; "4 and Boost 3 (4 x 2 = 8)" with a boost die. */
     private static String describe(DiceRoll roll) {
         if (!roll.kind().hasBoost()) return Integer.toString(roll.step());
+        if (roll.kind().hasSecondBoost())   // "4, Boost 3 and UltraBoost 6 (4 x (2 + 5) = 28)"
+            return roll.step() + ", Boost " + roll.boostFace() + " and UltraBoost " + roll.ultraFace()
+                + " (" + roll.step() + " x (" + (roll.boostFace() - 1) + " + " + (roll.ultraFace() - 1) + ") = " + roll.boosted() + ")";
         return roll.step() + " and " + roll.kind() + " " + roll.boostFace()
             + " (" + roll.step() + " x " + roll.multiplier() + " = " + roll.boosted() + ")";
     }
@@ -277,6 +282,26 @@ public final class TurnManager {
         return new MoveResult(true, message);
     }
     private MoveResult reject(String text) { message = text; return new MoveResult(false, text); }
+
+    /** True when the game can be saved: a roll is next and nothing (question, surprise, piece choice) is open. */
+    public boolean canSave() { return phase == TurnPhase.READY_TO_ROLL && !inBonusRoll; }
+
+    /** The turn's own state for a saved game (Memento); call only when {@link #canSave()}. */
+    public SavedGame.Turn saveTurn() {
+        if (!canSave()) throw new IllegalStateException("A game can be saved only before a roll.");
+        return new SavedGame.Turn(state.currentPlayerIndex(), sixes, bonusRollNext, sixPendingAfterBonus, losesNextTurn, ultraTurnOnStart);
+    }
+
+    /** Puts back the turn state of a saved game; the game state itself was rebuilt by SavedGame. */
+    public void restoreTurn(SavedGame.Turn turn) {
+        if (turn.sixes() < 0 || turn.sixes() > 2) throw new IllegalArgumentException("Invalid saved sixes.");
+        sixes = turn.sixes();
+        bonusRollNext = turn.bonusRollNext(); sixPendingAfterBonus = turn.sixPendingAfterBonus();
+        losesNextTurn.clear(); losesNextTurn.addAll(turn.losesNextTurn());
+        ultraTurnOnStart.clear(); ultraTurnOnStart.addAll(turn.ultraTurnOnStart());
+        phase = state.finished() ? TurnPhase.FINISHED : TurnPhase.READY_TO_ROLL;
+        message = "Game continued. " + state.currentPlayer().name() + (bonusRollNext ? " rolls the UltraBoost extra turn." : " can roll now.");
+    }
 
     public GameSnapshot snapshot() {
         List<GameSnapshot.PlayerView> players = state.players().stream().map(p -> new GameSnapshot.PlayerView(

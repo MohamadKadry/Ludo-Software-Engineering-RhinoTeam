@@ -6,7 +6,10 @@ import java.util.random.RandomGenerator;
 public final class EasyBoardFactory extends BoardFactory {
     public EasyBoardFactory() { }
     @Override public Board createBoard(RandomGenerator random) { return create(random); }
-    public static Board create(RandomGenerator random) {
+    public static Board create(RandomGenerator random) { return create(random, new int[3], 0); }
+
+    /** The Easy board with question and surprise squares added on free path squares (custom games). */
+    static Board create(RandomGenerator random, int[] questions, int surprises) {
         Objects.requireNonNull(random);
         int[][] coordinates = {
             {0,6},{1,6},{2,6},{3,6},{4,6},{5,6},{6,5},{6,4},{6,3},{6,2},{6,1},{6,0},{7,0},
@@ -26,6 +29,8 @@ public final class EasyBoardFactory extends BoardFactory {
             int index = eligible.remove(random.nextInt(eligible.size()));
             route.set(index, new Square(route.get(index).cell(), SquareType.PROTECTED, null));
         }
+        if (surprises > 0 || questions[0] + questions[1] + questions[2] > 0)
+            SpecialSquarePlacer.place(route, 0, questions, surprises, random);
         Map<PlayerColor, List<Square>> home = new EnumMap<>(PlayerColor.class);
         for (PlayerColor color : PlayerColor.values()) {
             List<Square> cells = new ArrayList<>();
