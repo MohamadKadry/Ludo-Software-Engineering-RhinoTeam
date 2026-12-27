@@ -167,7 +167,27 @@ public void newGame() {
             
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
     }
-    @Override public void roll() { if (turns != null && !shieldPending() && !paused() && !turns.computerTurn()) { turns.roll(); afterMove(); } }
+    @Override public void roll() {
+        if (turns != null && !shieldPending() && !paused() && !turns.computerTurn()) {
+            rollHumanTurn(turns);
+            afterMove();
+        }
+    }
+
+    /** A non-six with exactly one unfinished piece on the board needs no manual selection. */
+    static void rollHumanTurn(TurnManager turns) {
+        if (!turns.roll().accepted()) return;
+        GameSnapshot rolled = turns.snapshot();
+        if (rolled.phase() != TurnPhase.AWAITING_SELECTION || rolled.lastRoll() == 6
+                || rolled.availablePieces().size() != 1) return;
+        GameSnapshot.PlayerView player = rolled.players().get(rolled.currentPlayer());
+        int finish = rolled.board().finishProgress(player.color());
+        List<GameSnapshot.PieceView> active = player.pieces().stream()
+                .filter(piece -> !piece.inCastle() && piece.progress() < finish)
+                .toList();
+        if (active.size() == 1 && rolled.availablePieces().contains(active.get(0).id()))
+            turns.selectPiece(rolled.currentPlayer(), active.get(0).id());
+    }
     @Override public void selectPiece(int playerId, int pieceId) {
         if (turns != null && !shieldPending() && !paused() && !turns.computerTurn()) { turns.selectPiece(playerId, pieceId); afterMove(); }
     }
