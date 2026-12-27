@@ -16,6 +16,7 @@ class QuestionUiTest {
     private GameController controller;
     private Timer player;
     private int answered, wrongShown;
+    private int reviewed = -1;
     private String lastFeedback = "";
 
     @BeforeEach void open() throws Exception {
@@ -42,6 +43,16 @@ class QuestionUiTest {
                         ((JButton) find(d.getContentPane(), "answer" + (answered % 4))).doClick();
                         answered++;
                     }
+                } else if ("learningDialog".equals(d.getName())) {
+                    try {
+                        int total = 0;
+                        for (int seat = 0; seat < 2; seat++) {
+                            ((JButton) find(d.getContentPane(), "learnPlayer" + seat)).doClick();
+                            JLabel label = (JLabel) find(d.getContentPane(), "learnTotal");
+                            total += Integer.parseInt(label.getText().split(" ")[2]);
+                        }
+                        reviewed = total;
+                    } finally { d.dispose(); }
                 } else d.dispose();   // end-of-match dialog
             }
         });
@@ -69,6 +80,15 @@ class QuestionUiTest {
             return null;
         });
         assertTrue(answered > 0, "questions were asked");
+        edt(() -> {
+            JButton review = (JButton) find(controller.window(), "learning");
+            assertTrue(review.isShowing());
+            var ranking = controller.snapshot().ranking();
+            review.doClick();
+            assertEquals(answered, reviewed, "each confirmed response appears exactly once");
+            assertEquals(ranking, controller.snapshot().ranking());
+            return null;
+        });
         assertTrue(wrongShown > 0, "wrong answers were shown");
         assertFalse(lastFeedback.isEmpty(), "the result was shown in the window");
     }
