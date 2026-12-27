@@ -1,18 +1,18 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if defined JAVA_HOME (
-  "%JAVA_HOME%\bin\java.exe" -jar "%~dp0Rhino-iteration3.jar"
+if not exist "Rhino-iteration3.jar" goto missing
+for %%L in (sqlite-jdbc-3.46.1.0 slf4j-api-1.7.36 slf4j-nop-1.7.36) do if not exist "tools\lib\%%L.jar" goto missing
+if exist "%JAVA_HOME%\bin\java.exe" (
+  "%JAVA_HOME%\bin\java.exe" -jar "Rhino-iteration3.jar"
 ) else (
-  if exist "%~dp0..\work\toolchains\jdk-19.0.2+7\bin\java.exe" (
-    "%~dp0..\work\toolchains\jdk-19.0.2+7\bin\java.exe" -jar "%~dp0Rhino-iteration3.jar"
-  ) else (
-    java -jar "%~dp0Rhino-iteration3.jar"
-  )
+  java -jar "Rhino-iteration3.jar"
 )
-if errorlevel 1 (
-  echo.
-  echo The game could not start. Use Java 19 or newer. For building, use JDK 19.
-  pause
-)
-endlocal
+if not errorlevel 1 exit /b 0
+echo Rhino Ludo could not start. Check the error above and use Java 19 or newer.
+pause
+exit /b 1
+:missing
+echo Game files missing. Extract the entire ZIP and keep tools\lib next to the JAR.
+pause
+exit /b 1

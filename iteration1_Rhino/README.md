@@ -1,12 +1,12 @@
-# Rhino — Educational Ludo, Iteration 3 (final)
+# Rhino ג€” Educational Ludo, Project closure
 
 Java 19 / Swing / MVC. Entry point: `Controller.Main`. Team Rhino: Shadi, Mohamad, Ayat, Worod.
 
-This is the complete game: 2–4 players can play a full Ludo match on the Easy, Medium or Hard board, answer questions from the question database, and finish with a ranking. An admin can manage the questions.
+This is the complete game: 2ג€“4 players can play a full Ludo match on the Easy, Medium or Hard board, answer questions from the question database, and finish with a ranking. An admin can manage the questions.
 
 ## Run
 
-1. Extract the whole `iteration3_Rhino` folder. Keep `Rhino-iteration3.jar` next to its `tools/lib` folder, because the JAR loads the SQLite driver from there.
+1. Extract the entire repository ZIP and open `iteration1_Rhino`, or launch `Play.cmd` from the extracted root. Keep `Rhino-iteration3.jar` next to its `tools/lib` folder, because the JAR loads the SQLite driver from there.
 2. Use Java 19 or newer. The course baseline is JDK 19.
 3. On Windows, double-click `run.cmd`, or double-click `Rhino-iteration3.jar` itself. `run.cmd` uses `JAVA_HOME`, otherwise Java on PATH, and shows a message if the game cannot start.
 4. Or open a terminal in this folder and run:
@@ -27,9 +27,16 @@ The game writes into a `data` folder next to the JAR. If that folder cannot be w
 
 Deleting the `data` folder gives a fresh start with the built-in questions.
 
+## Optional features
+
+- Open How to play for instructions. Change themes, toggle sound or pause during a match.
+- In setup, uncheck Timer on Medium (60 seconds) or Hard (30 seconds) for unlimited time. Confirm your choice before time runs out. A timeout counts as a wrong answer.
+- Custom lets you choose the board, dice, timer and special squares.
+- Continue saved game restores one local game. Starting another replaces it. An unfinished turn resumes before the pending roll. Keep the data folder to retain the save.
+
 ## What is in the game
 
-- Setup for 2–4 players with names, colours and difficulty, with checks and clear error messages.
+- Setup for 2ג€“4 players with names, colours and difficulty, with checks and clear error messages.
 - Easy, Medium and Hard boards with protected squares, question squares and surprise squares.
 - The standard die, plus Boost and UltraBoost dice on the harder levels.
 - Rolling a 6 releases a piece and gives another roll. A third 6 in a row cancels that roll and passes the turn.
@@ -53,7 +60,7 @@ $env:JAVA_HOME = 'C:\path\to\jdk-19'
 .\build.ps1 -Test -GuiTest  # all tests
 ```
 
-On 20 December 2026 the full suite ran on the final code: 343 tests in 37 classes, 343 passed, 0 failed. The JUnit runner is in `tools/lib`, so no download is needed.
+The project closure build passed 403 JUnit tests, including Swing tests. The JUnit runner is in `tools/lib`, so no download is needed.
 
 An optional `pom.xml` is supplied for IDEs: `mvn test package` creates `target/Rhino-iteration3.jar`. The checked build path is `build.ps1`.
 
