@@ -15,6 +15,11 @@ public final class GameFactory {
         if (settings == null) throw new IllegalArgumentException("Choose a difficulty.");
         if (specs == null || specs.size() < 2 || specs.size() > 4)
             throw new IllegalArgumentException("Choose between 2 and 4 players.");
+        boolean versusComputer = specs.stream().filter(Objects::nonNull).anyMatch(PlayerSpec::computer);
+        if (versusComputer && (!settings.equals(GameSettings.of(Difficulty.EASY))
+                || specs.get(0) == null || specs.get(0).computer()
+                || specs.stream().filter(Objects::nonNull).filter(s -> !s.computer()).count() != 1))
+            throw new IllegalArgumentException("Computer opponents are available only on Easy with one human player.");
         EnumSet<PlayerColor> colors = EnumSet.noneOf(PlayerColor.class);
         List<Player> players = new ArrayList<>();
         for (int i = 0; i < specs.size(); i++) {
@@ -27,7 +32,7 @@ public final class GameFactory {
                     throw new IllegalArgumentException("Player " + (i + 1) + " has the same name as Player " + (other.id() + 1) + ". Each player needs a different name.");
             if (spec.color() == null) throw new IllegalArgumentException("Choose a color for Player " + (i + 1) + ".");
             if (!colors.add(spec.color())) throw new IllegalArgumentException("Each player needs a different color. " + spec.color().label() + " is already selected.");
-            players.add(new Player(i, spec.name().strip(), spec.color()));
+            players.add(new Player(i, spec.name().strip(), spec.color(), spec.computer()));
         }
         return new GameState(players, BoardFactory.create(settings, random));
     }

@@ -37,6 +37,9 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    private final JCheckBox computer = new JCheckBox("Play vs computer");
+    private final String[] humanNames = new String[4];
+    private boolean computerMode;
     private final JCheckBox timed = new JCheckBox("Question timer", true);
     /** True when the Custom token is chosen; then {@link #customRules} are played. */
     private boolean custom;
@@ -139,7 +142,13 @@ public final class SetupPanel extends JPanel {
         timed.setForeground(Theme.SOFT_TEXT);
         timed.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
         timed.setToolTipText("Uncheck to answer without a time limit.");
-        tagRow.add(levelTag); tagRow.add(editCustom); tagRow.add(timed);
+        computer.setName("versusComputer");
+        computer.setOpaque(false);
+        computer.setForeground(Theme.SOFT_TEXT);
+        computer.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
+        computer.setToolTipText("Easy only: one human and one to three computer opponents");
+        computer.addActionListener(e -> { updateComputerMode(); clearError(); });
+        tagRow.add(levelTag); tagRow.add(editCustom); tagRow.add(timed); tagRow.add(computer);
         c.gridy = 1; c.insets = new Insets(2, 0, 2, 0); col.add(tagRow, c);
         // the line may be long for custom rules: it fills the width and ends in "..." (the full text is its tooltip)
         c.gridy = 2; c.insets = new Insets(0, 0, 12, 0); c.fill = GridBagConstraints.HORIZONTAL;
@@ -251,6 +260,10 @@ public final class SetupPanel extends JPanel {
         for (LevelToken t : levels) t.setSelectedLevel(own ? t.level == null : t.level == difficulty);
         editCustom.setVisible(own);
         timed.setVisible(!own && difficulty != Difficulty.EASY);
+        boolean allowsComputer = !own && difficulty == Difficulty.EASY;
+        computer.setVisible(allowsComputer);
+        if (!allowsComputer) computer.setSelected(false);
+        updateComputerMode();
         timed.setText("Timer (" + difficulty.questionSeconds() + " s)");
         if (own) {
             levelTag.setText("YOUR OWN RULES");
@@ -295,6 +308,21 @@ public final class SetupPanel extends JPanel {
             field.setFont(Fonts.forText(text, Fonts.Weight.SEMIBOLD, 18f));
             markSeat(i, null);
         });
+    }
+
+    private void updateComputerMode() {
+        boolean on = computer.isSelected() && !custom && difficulty == Difficulty.EASY;
+        if (on != computerMode) {
+            for (int i = 1; i < 4; i++) {
+                if (on) {
+                    humanNames[i] = names.get(i).getText();
+                    names.get(i).setText("Computer " + i);
+                } else names.get(i).setText(humanNames[i] == null ? "Player " + (i + 1) : humanNames[i]);
+            }
+        }
+        computerMode = on;
+        for (int i = 1; i < 4; i++) names.get(i).setEditable(!on);
+        updateSummary();
     }
 
     private void updateEnabledRows() {
@@ -353,7 +381,7 @@ public final class SetupPanel extends JPanel {
 
     private void updateSummary() {
         int n = (Integer) count.getSelectedItem();
-        seated.setText(n == 4 ? "full table  ·  turns follow seat order" : "seated  ·  turns follow seat order");
+        seated.setText(computerMode ? "1 human · " + (n - 1) + " computer" + (n > 2 ? "s" : "") : n == 4 ? "full table  ·  turns follow seat order" : "seated  ·  turns follow seat order");
         count.setToolTipText(n + " players");
     }
 
@@ -372,7 +400,7 @@ public final class SetupPanel extends JPanel {
     public List<PlayerSpec> specifications() {
         List<PlayerSpec> result = new ArrayList<>();
         for (int i = 0; i < (Integer) count.getSelectedItem(); i++)
-            result.add(new PlayerSpec(names.get(i).getText(), chosen[i]));
+            result.add(new PlayerSpec(names.get(i).getText(), chosen[i], computerMode && i > 0));
         return result;
     }
 

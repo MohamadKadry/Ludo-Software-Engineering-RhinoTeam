@@ -79,6 +79,8 @@ public final class SavedGameStore {
             p.setProperty("player." + i + ".name", pl.name());
             p.setProperty("player." + i + ".color", pl.color().name());
             p.setProperty("player." + i + ".pieces", join(pl.progress()));
+            p.setProperty("player." + i + ".computer", Boolean.toString(pl.computer()));
+            p.setProperty("player." + i + ".shield", Boolean.toString(pl.shieldAvailable()));
         }
         p.setProperty("ranking", join(g.ranking()));
         SavedGame.Turn t = g.turn();
@@ -137,7 +139,9 @@ public final class SavedGameStore {
         List<SavedGame.SavedPlayer> players = new ArrayList<>();
         for (int i = 0; i < n; i++)
             players.add(new SavedGame.SavedPlayer(need(p, "player." + i + ".name"),
-                PlayerColor.valueOf(need(p, "player." + i + ".color")), split(need(p, "player." + i + ".pieces"))));
+                PlayerColor.valueOf(need(p, "player." + i + ".color")), split(need(p, "player." + i + ".pieces")),
+                Boolean.parseBoolean(p.getProperty("player." + i + ".computer", "false")),
+                Boolean.parseBoolean(p.getProperty("player." + i + ".shield", "true"))));
         SavedGame.Turn turn = new SavedGame.Turn(Integer.parseInt(need(p, "turn.current")), Integer.parseInt(need(p, "turn.sixes")),
             Boolean.parseBoolean(need(p, "turn.bonusRollNext")), Boolean.parseBoolean(need(p, "turn.sixPendingAfterBonus")),
             new HashSet<>(split(p.getProperty("turn.losesNextTurn", ""))), new HashSet<>(split(p.getProperty("turn.ultraTurnOnStart", ""))));

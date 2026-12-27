@@ -5,6 +5,39 @@ import java.util.*;
 /** Validates moves and resolves their landing effects. */
 public final class MovementService {
     private final MovementRules rules = new MovementRules();
+    /** The defending player, not the attacker, decides to spend their one shield. */
+    public record CaptureAttempt(int attackerId, String attackerName, int defenderId, String defenderName,
+            int pieceId, boolean defenderComputer) { }
+    @FunctionalInterface
+    public interface ShieldDecision { boolean use(CaptureAttempt attempt); }
+    private final ShieldDecision defense;
+    private String shieldMessage;
+    private boolean awaitingShield;
+
+    /** Legacy/test callers choose not to spend a shield unless a decision policy is explicitly supplied. */
+    public MovementService() { this(attempt -> false); }
+    public MovementService(ShieldDecision defense) { this.defense = Objects.requireNonNull(defense); }
+    String shieldMessage() { return shieldMessage; }
+    boolean awaitingShield() { return awaitingShield; }
+
+    private record CaptureTarget(Player owner, Piece piece) { }
+    /** The attacker has already landed. A shield cancels capture, not the move itself. */
+    private boolean protectedByShield(Player attacker, CaptureTarget target) {
+        if (target == null || !target.owner().shieldAvailable()) return false;
+        Player defender = target.owner();
+        boolean use;
+        awaitingShield = true;
+        try {
+            use = defense.use(new CaptureAttempt(attacker.id(), attacker.name(), defender.id(), defender.name(),
+                target.piece().id(), defender.computer()));
+        } finally {
+            awaitingShield = false;
+        }
+        if (!use) return false;
+        defender.useShield();
+        shieldMessage = defender.name() + " used their shield! Both pieces stay on the same square.";
+        return true;
+    }
 
     /** Standard dice: the same value is used for every piece. */
     public List<Integer> availablePieces(GameState state, int playerId, int die) {
@@ -23,6 +56,7 @@ public final class MovementService {
         return move(state, playerId, pieceId, DiceRoll.standard(checkedStep(die)));
     }
     public MoveResult move(GameState state, int playerId, int pieceId, DiceRoll roll) {
+        shieldMessage = null;
         Objects.requireNonNull(roll, "roll");
         if (state.finished()) return new MoveResult(false, "This game has ended.");
         if (playerId != state.currentPlayerIndex()) return new MoveResult(false, "Only the current player can move.");
@@ -39,13 +73,14 @@ public final class MovementService {
         }
         int steps = next - piece.progress();
         Square destination = state.board().pieceSquare(player.color(), next);
-        Piece captured = capturableOpponent(state, player, destination);
+        CaptureTarget captured = capturableOpponent(state, player, destination);
         piece.setProgress(next);
-        if (captured != null) captured.setProgress(-1);
+        boolean shielded = protectedByShield(player, captured);
+        if (captured != null && !shielded) captured.piece().setProgress(-1);
         state.recordFinisher(player);
         return new MoveResult(true, state.currentPlayer().name() + " moved piece " + (pieceId + 1)
             + (next == 0 ? " to its start square." : " forward " + steps + " steps.")
-            + (captured == null ? "" : " An opponent piece returned to its castle."));
+            + (shielded ? " " + shieldMessage : captured == null ? "" : " An opponent piece returned to its castle."));
     }
 
     private static int checkedStep(int die) {
@@ -79,6 +114,22 @@ public final class MovementService {
         return result;
     }
 
+    /** A simple computer strategy: finish, capture an unshielded piece, release a piece, then advance. */
+    int computerChoice(GameState state, int playerId, DiceRoll roll) {
+        Player player = state.players().get(playerId);
+        return destinations(state, player, roll).entrySet().stream()
+            .max(Comparator.<Map.Entry<Integer, Integer>>comparingInt(entry -> {
+                int next = entry.getValue();
+                Piece piece = player.pieces().get(entry.getKey());
+                CaptureTarget target = capturableOpponent(state, player, state.board().pieceSquare(player.color(), next));
+                int score = next == state.board().finishProgress(player.color()) ? 10000
+                    : target != null && !target.owner().shieldAvailable() ? 5000
+                    : target != null ? 2500 : piece.inCastle() ? 1000 : 0;
+                return score + next;
+            }).thenComparingInt(entry -> -entry.getKey()))
+            .orElseThrow(() -> new IllegalStateException("Computer has no legal move.")).getKey();
+    }
+
     /**
      * Moves a piece back along its own path by up to {@code steps} squares (surprises; later questions).
      * A Double Block stops backward movement too (V2 page 3): the piece stops on the square before it.
@@ -86,6 +137,7 @@ public final class MovementService {
      * unprotected square, as any landing does. Returns how many squares it actually moved.
      */
     public int moveBack(GameState state, int playerId, int pieceId, int steps) {
+        shieldMessage = null;
         if (steps < 0) throw new IllegalArgumentException("Steps back must not be negative.");
         Player owner = state.players().get(playerId);
         Piece piece = owner.pieces().get(pieceId);
@@ -94,9 +146,9 @@ public final class MovementService {
         while (to > 0 && from - to < steps && !MovementRules.hasOpposingBlock(state, owner, to - 1)) to--;
         if (to == from) return 0;
         Square destination = state.board().pieceSquare(owner.color(), to);
-        Piece captured = to < state.board().sharedLength(owner.color()) ? capturableOpponent(state, owner, destination) : null;
+        CaptureTarget captured = to < state.board().sharedLength(owner.color()) ? capturableOpponent(state, owner, destination) : null;
         piece.setProgress(to);
-        if (captured != null) captured.setProgress(-1);
+        if (captured != null && !protectedByShield(owner, captured)) captured.piece().setProgress(-1);
         return from - to;
     }
 
@@ -107,6 +159,7 @@ public final class MovementService {
      * counts as finishing. Returns how many squares it actually moved.
      */
     public int moveForward(GameState state, int playerId, int pieceId, int steps) {
+        shieldMessage = null;
         if (steps < 0) throw new IllegalArgumentException("Steps forward must not be negative.");
         Player owner = state.players().get(playerId);
         Piece piece = owner.pieces().get(pieceId);
@@ -116,9 +169,9 @@ public final class MovementService {
         while (to < finish && to - from < steps && !MovementRules.hasOpposingBlock(state, owner, to + 1)) to++;
         if (to == from) return 0;
         Square destination = state.board().pieceSquare(owner.color(), to);
-        Piece captured = to < state.board().sharedLength(owner.color()) ? capturableOpponent(state, owner, destination) : null;
+        CaptureTarget captured = to < state.board().sharedLength(owner.color()) ? capturableOpponent(state, owner, destination) : null;
         piece.setProgress(to);
-        if (captured != null) captured.setProgress(-1);
+        if (captured != null && !protectedByShield(owner, captured)) captured.piece().setProgress(-1);
         state.recordFinisher(owner);
         return to - from;
     }
@@ -140,16 +193,16 @@ public final class MovementService {
             && state.board().pieceSquare(owner.color(), piece.progress()).type() == SquareType.SURPRISE;
     }
 
-    private Piece capturableOpponent(GameState state, Player mover, Square destination) {
+    private CaptureTarget capturableOpponent(GameState state, Player mover, Square destination) {
         if (destination.type().protectsFromCapture()) return null;
-        Piece target = null;
+        CaptureTarget target = null;
         for (Player opponent : state.players()) {
             if (opponent == mover) continue;
             for (Piece piece : opponent.pieces()) {
                 if (MovementRules.onSharedRoute(state.board(), opponent, piece) && state.board().atProgress(opponent.color(), piece.progress())
                         .cell().equals(destination.cell())) {
                     if (target != null) return null;
-                    target = piece;
+                    target = new CaptureTarget(opponent, piece);
                 }
             }
         }

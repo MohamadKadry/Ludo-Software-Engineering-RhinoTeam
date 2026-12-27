@@ -34,7 +34,11 @@ public record SavedGame(GameSettings settings, long boardSeed, String startedAt,
     public Difficulty level() { return settings.board(); }
 
     /** One player: name, colour and the progress of the 4 pieces (-1 = in the castle). */
-    public record SavedPlayer(String name, PlayerColor color, List<Integer> progress) {
+    public record SavedPlayer(String name, PlayerColor color, List<Integer> progress,
+            boolean computer, boolean shieldAvailable) {
+        public SavedPlayer(String name, PlayerColor color, List<Integer> progress) {
+            this(name, color, progress, false, true);
+        }
         public SavedPlayer {
             Objects.requireNonNull(name); Objects.requireNonNull(color);
             progress = List.copyOf(progress);
@@ -59,13 +63,14 @@ public record SavedGame(GameSettings settings, long boardSeed, String startedAt,
     }
 
     /** The players as the setup screen would give them, to rebuild the game. */
-    public List<PlayerSpec> specs() { return players.stream().map(p -> new PlayerSpec(p.name(), p.color())).toList(); }
+    public List<PlayerSpec> specs() { return players.stream().map(p -> new PlayerSpec(p.name(), p.color(), p.computer())).toList(); }
 
     /** Rebuilds the game state: the same board (from the seed), the pieces where they were, the ranking and the turn. */
     public GameState rebuild() {
         GameState state = GameFactory.create(specs(), settings, new java.util.Random(boardSeed));
         for (int i = 0; i < players.size(); i++) {
             List<Integer> progress = players.get(i).progress();
+            state.players().get(i).restoreShield(players.get(i).shieldAvailable());
             int finish = state.board().finishProgress(players.get(i).color());
             for (int k = 0; k < 4; k++) {
                 int p = progress.get(k);

@@ -39,6 +39,7 @@ public final class GamePanel extends JPanel {
     private GameSnapshot shown;
     private boolean rollRequested;
     private final JButton pause = Theme.button("pauseToggle", "Pause", Theme.Kind.GHOST);
+    private final JButton exit = Theme.button("exitGame", "Exit", Theme.Kind.GHOST);
     private boolean paused;
     /** Which of Roll die and the piece buttons were enabled when the game was paused, to restore on Resume. */
     private final boolean[] enabledBeforePause = new boolean[5];
@@ -55,7 +56,6 @@ public final class GamePanel extends JPanel {
         clock.setName("gameClock"); clock.setHorizontalAlignment(SwingConstants.CENTER);
         clock.getAccessibleContext().setAccessibleName("Game time");
         top.add(clock, BorderLayout.CENTER);
-        JButton exit = Theme.button("exitGame", "Exit", Theme.Kind.GHOST);
         exit.setPreferredSize(new Dimension(116, 38));
         exit.getAccessibleContext().setAccessibleDescription("Leaves the game and goes back to the main menu");
         exit.addActionListener(e -> actions.exitGame());
@@ -202,6 +202,9 @@ public final class GamePanel extends JPanel {
         shown = snapshot;
         learning.setVisible(snapshot.finished());
         pause.setVisible(!snapshot.finished());
+        boolean shieldWaiting = snapshot.phase() == TurnPhase.AWAITING_SHIELD;
+        pause.setEnabled(!shieldWaiting);
+        exit.setEnabled(!shieldWaiting);
         level.setText(levelName != null ? levelName.toUpperCase(java.util.Locale.ROOT) : switch (snapshot.board().gridSize()) {
             case 15 -> "EASY";
             case 17 -> "MEDIUM";
@@ -214,12 +217,14 @@ public final class GamePanel extends JPanel {
         Theme.setText(current, Bidi.isolate(active.name()), Fonts.Weight.SEMIBOLD, 22f);
         current.setForeground(Theme.text(color)); current.setToolTipText(active.name());
         turnDot.color = Theme.piece(color); turnDot.repaint();
+        boolean cpu = active.computer() && !snapshot.finished();
         boolean ready = snapshot.phase() == TurnPhase.READY_TO_ROLL;
-        turnNote.setText(switch (snapshot.phase()) {
+        turnNote.setText(cpu && !shieldWaiting ? "Computer is playing" : switch (snapshot.phase()) {
             case READY_TO_ROLL -> color.label() + "'s turn · roll the die";
             case AWAITING_SELECTION -> "Choose a highlighted piece";
             case AWAITING_SURPRISE_TARGET -> "Surprise · pick an opponent's piece";
             case AWAITING_ANSWER -> "Question · answer to move";
+            case AWAITING_SHIELD -> "Waiting for shield decision";
             case FINISHED -> "Match complete";
         });
 
@@ -231,13 +236,13 @@ public final class GamePanel extends JPanel {
         last.setText(snapshot.lastRollPlayer() < 0 ? "No roll yet" : "Rolled by " + Bidi.isolate(snapshot.players().get(snapshot.lastRollPlayer()).name()));
         last.setFont(Fonts.forText(last.getText(), Fonts.Weight.REGULAR, 13f));
 
-        roll.setEnabled(ready);
-        roll.setText(ready ? (snapshot.bonusRollNext() ? "Roll UltraBoost turn" : "Roll die") : snapshot.finished() ? "Match complete"
+        roll.setEnabled(ready && !cpu);
+        roll.setText(shieldWaiting ? "Waiting for shield..." : cpu ? "Computer is playing..." : ready ? (snapshot.bonusRollNext() ? "Roll UltraBoost turn" : "Roll die") : snapshot.finished() ? "Match complete"
             : snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET ? "Pick an opponent's piece"
             : snapshot.phase() == TurnPhase.AWAITING_ANSWER ? "Answer the question" : "Choose a piece first");
-        roll.setDisplayedMnemonicIndex(ready ? 0 : -1);   // underline R only while Alt+R can roll
+        roll.setDisplayedMnemonicIndex(ready && !cpu ? 0 : -1);   // underline R only while Alt+R can roll
         for (int i = 0; i < pieces.length; i++) {
-            pieces[i].setEnabled(snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
+            pieces[i].setEnabled(!cpu && snapshot.phase() == TurnPhase.AWAITING_SELECTION && snapshot.availablePieces().contains(i));
             pieces[i].setToolTipText("Piece " + (i + 1) + (active.pieces().get(i).inCastle() ? ", in the castle" : ", on the board"));
         }
         String message = snapshot.message() == null ? "" : snapshot.message();
@@ -323,12 +328,16 @@ public final class GamePanel extends JPanel {
             Theme.setText(playerNames[i], Bidi.isolate(p.name()), isCurrent ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, 14.5f);
             playerNames[i].setForeground(isCurrent ? Theme.TEXT : Theme.MUTED);
             playerNames[i].setToolTipText(p.name() + " (" + p.color().label() + ")" + (isCurrent ? ", current player" : ""));
-            playerStats[i].setText(finished + " of 4 finished" + (snapshot.losesNextTurn().contains(i) ? " · skips next turn" : ""));
+            playerStats[i].setText(finished + "/4 finished · Shield: " + (p.shieldAvailable() ? "Ready" : "Used") + (snapshot.losesNextTurn().contains(i) ? " · skip" : ""));
+            playerStats[i].setToolTipText((p.computer() ? "Computer · " : "")
+                + (p.shieldAvailable() ? "One shield available" : "Shield already spent")
+                + (snapshot.losesNextTurn().contains(i) ? " · skips next turn" : ""));
             playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
         }
     }
 
     /** Runs {@code action} when the pieces have finished walking. */
+    public void animateComputerRoll() { rollRequested = true; }
     public void whenBoardSettled(Runnable action) { board.whenSettled(action); }
     /** Turns piece movement animation on or off. */
     public void setAnimated(boolean animated) { board.setAnimated(animated); }
