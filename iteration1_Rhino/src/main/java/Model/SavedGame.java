@@ -18,7 +18,12 @@ import java.util.Set;
  * @param turn         whose turn it is and the turn's own state (sixes, UltraBoost extra turn, lost turns)
  */
 public record SavedGame(GameSettings settings, long boardSeed, String startedAt, long elapsed,
-        List<SavedPlayer> players, List<Integer> ranking, Turn turn) {
+        List<SavedPlayer> players, List<Integer> ranking, Turn turn, List<LearningReport.Attempt> attempts) {
+
+    public SavedGame(GameSettings settings, long boardSeed, String startedAt, long elapsed,
+            List<SavedPlayer> players, List<Integer> ranking, Turn turn) {
+        this(settings, boardSeed, startedAt, elapsed, players, ranking, turn, List.of());
+    }
 
     /** A saved game of one of the three levels. */
     public SavedGame(Difficulty level, long boardSeed, String startedAt, long elapsed,
@@ -45,6 +50,9 @@ public record SavedGame(GameSettings settings, long boardSeed, String startedAt,
 
     public SavedGame {
         Objects.requireNonNull(settings); Objects.requireNonNull(startedAt); Objects.requireNonNull(turn);
+        attempts = List.copyOf(attempts);
+        for (var a : attempts) if (a.playerId() >= players.size())
+            throw new IllegalArgumentException("Unknown player in learning report");
         players = List.copyOf(players); ranking = List.copyOf(ranking);
         if (players.size() < 2 || players.size() > 4) throw new IllegalArgumentException("A saved game has 2 to 4 players.");
         if (turn.currentPlayer() < 0 || turn.currentPlayer() >= players.size()) throw new IllegalArgumentException("Unknown current player.");

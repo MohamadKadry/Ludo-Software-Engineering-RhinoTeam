@@ -88,7 +88,47 @@ public final class SavedGameStore {
         p.setProperty("turn.sixPendingAfterBonus", Boolean.toString(t.sixPendingAfterBonus()));
         p.setProperty("turn.losesNextTurn", join(new ArrayList<>(new TreeSet<>(t.losesNextTurn()))));
         p.setProperty("turn.ultraTurnOnStart", join(new ArrayList<>(new TreeSet<>(t.ultraTurnOnStart()))));
+        if (!g.attempts().isEmpty()) p.setProperty("learning", encodeAttempts(g.attempts()));
         return p;
+    }
+
+    // Preserve the exact questions seen, even when an admin later edits the bank.
+    private static String encodeAttempts(List<LearningReport.Attempt> attempts) {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.DataOutputStream(bytes)) {
+            for (var a : attempts) {
+                Question q = a.question();
+                out.writeByte(a.playerId());
+                out.writeByte(a.choice());
+                out.writeUTF(q.id());
+                out.writeUTF(q.difficulty().name());
+                out.writeUTF(q.prompt());
+                for (String option : q.options()) out.writeUTF(option);
+                out.writeByte(q.correctIndex());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot save answers", e);
+        }
+        String payload = Base64.getEncoder().encodeToString(bytes.toByteArray());
+        return Base64.getEncoder().encodeToString(QuestionVault.standard().seal(payload));
+    }
+
+    private static List<LearningReport.Attempt> decodeAttempts(String data) {
+        if (data == null) return List.of(); // saves created before the dashboard
+        String payload = QuestionVault.standard().open(Base64.getDecoder().decode(data));
+        var bytes = new java.io.ByteArrayInputStream(Base64.getDecoder().decode(payload));
+        var attempts = new ArrayList<LearningReport.Attempt>();
+        try (var in = new java.io.DataInputStream(bytes)) {
+            while (in.available() > 0) {
+                int player = in.readByte(), choice = in.readByte();
+                Question q = new Question(in.readUTF(), Difficulty.valueOf(in.readUTF()), in.readUTF(),
+                        List.of(in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF()), in.readByte());
+                attempts.add(new LearningReport.Attempt(player, q, choice));
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Damaged answer history", e);
+        }
+        return attempts;
     }
 
     static SavedGame read(Properties p) {
@@ -111,7 +151,7 @@ public final class SavedGameStore {
                 Integer.parseInt(c[3].strip()), Integer.parseInt(c[4].strip()), DiceKind.valueOf(c[5].strip()));
         }
         SavedGame game = new SavedGame(settings, Long.parseLong(need(p, "boardSeed")),
-            need(p, "startedAt"), Long.parseLong(need(p, "elapsed")), players, split(p.getProperty("ranking", "")), turn);
+            need(p, "startedAt"), Long.parseLong(need(p, "elapsed")), players, split(p.getProperty("ranking", "")), turn, decodeAttempts(p.getProperty("learning")));
         game.rebuild();   // checks that the pieces fit the board; throws if the file was damaged
         return game;
     }
