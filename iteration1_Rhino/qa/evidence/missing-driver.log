@@ -1,0 +1,3 @@
+java.sql.SQLException: No suitable driver
+	at java.sql/java.sql.DriverManager.getDriver(DriverManager.java:300)
+	at StartupProbe.main(StartupProbe.java:11)

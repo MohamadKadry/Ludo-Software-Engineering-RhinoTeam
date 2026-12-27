@@ -1,2 +1,3 @@
 # Game history written when the game runs (data/history.csv next to the JAR)
 /data/
+/build/qa-*/
