@@ -5,7 +5,6 @@ import org.junit.jupiter.api.*;
 import javax.swing.*;
 import java.awt.*;
 import java.time.Clock;
-import java.util.List;
 import static Controller.ControllerUiTest.edt;
 import static Controller.ControllerUiTest.find;
 import static org.junit.jupiter.api.Assertions.*;

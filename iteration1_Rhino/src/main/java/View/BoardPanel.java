@@ -23,6 +23,8 @@ public final class BoardPanel extends JPanel {
         WOOD_DARK = new Color(0x3B2616), BRASS = new Color(0xB08D3C), BRASS_LIGHT = new Color(0xE2C27A),
         TILE = new Color(0xF6F0DC), TILE_EDGE = new Color(176, 141, 60, 115), INK = new Color(0x1D2433);
     private GameSnapshot snapshot;
+    @SuppressWarnings("unused")
+
     private final BiConsumer<Integer, Integer> selection;
     private transient List<Hit> hits = new ArrayList<>();
     private record Hit(Shape shape, int player, int piece, String text, boolean movable) { }

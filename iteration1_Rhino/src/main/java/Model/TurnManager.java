@@ -26,6 +26,8 @@ public final class TurnManager {
     private boolean bonusRollNext, inBonusRoll, sixPendingAfterBonus;
     private List<PieceRef> surpriseTargets = List.of();
     private int surpriseSteps, surpriseRoll;
+    @SuppressWarnings("unused")
+
     private int surpriseChooser;              // who picks the piece for "send an opponent back"
     /** Opponents who got the UltraBoost extra turn from a surprise during someone else's turn: they get it when their turn starts. */
     private final Set<Integer> ultraTurnOnStart = new HashSet<>();

@@ -328,7 +328,7 @@ public final class CustomGamePanel extends JPanel {
             getAccessibleContext().setAccessibleDescription(on ? "selected" : null);
             repaint();
         }
-        boolean chosen() { return chosen; }
+
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -623,7 +623,6 @@ public final class CustomGamePanel extends JPanel {
             getAccessibleContext().setAccessibleName(String.join(", ", items));
             revalidate(); repaint();
         }
-        List<String> items() { return items; }
         /** One row when it fits the room the column gives; otherwise the chips wrap onto more rows. */
         @Override public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(Fonts.ui(Fonts.Weight.SEMIBOLD, 12.5f));

@@ -79,6 +79,8 @@ public final class TutorialPanel extends JPanel {
     private final Dots dots = new Dots();
     private final JButton back = Theme.button("tutorialBack", "Back", Theme.Kind.GHOST);
     private final JButton next = Theme.button("tutorialNext", "Next", Theme.Kind.PRIMARY);
+        @SuppressWarnings("unused")
+
     private final GameActions actions;
 
     public TutorialPanel(GameActions actions) {

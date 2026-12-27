@@ -6,7 +6,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 
 public final class MainWindow extends JFrame {
     private static final long serialVersionUID = 1L;
@@ -33,6 +32,8 @@ private javax.swing.Timer questionTimer;
 private boolean timedOut;
 /** Pauses or resumes the open question window (null when no question is open). */
 private java.util.function.Consumer<Boolean> questionPause;
+@SuppressWarnings("unused")
+
 private String activeQuestionId;
 /** True once the open question has been answered (its window then only waits for Continue). */
 private boolean activeAnswered;
@@ -582,6 +583,8 @@ private void showMatchComplete(GameSnapshot snapshot) {
     }
 
     /** A player colour dot used as a label icon. */
+        @SuppressWarnings("unused")
+
     private record ColourDot(Color color) implements Icon {
         @Override public void paintIcon(Component c, Graphics graphics, int x, int y) {
             Graphics2D g = (Graphics2D) graphics.create();
