@@ -34,6 +34,17 @@ Deleting the `data` folder gives a fresh start with the built-in questions.
 - Custom lets you choose the board, dice, timer and special squares.
 - Continue saved game restores one local game. Starting another replaces it. An unfinished turn resumes before the pending roll. Keep the data folder to retain the save.
 
+## Learning dashboard
+
+After a match, choose **Learning dashboard** on the podium or the finished board.
+Choose a player to see accuracy, incorrect answers, timeouts and scores by question difficulty.
+Use **All answers** or **Missed only** to review attempts. **Try again** repeats a missed question without a timer.
+Confirm the answer to see feedback. Practice changes neither the original score nor the match ranking.
+
+The report covers this match only. A saved game includes encrypted question attempts up to its last checkpoint.
+Older saves still open, with results counted from the first answer recorded by this version.
+The eight-column history CSV stays unchanged. Review the results before leaving the finished board.
+
 ## What is in the game
 
 - Setup for 2ג€“4 players with names, colours and difficulty, with checks and clear error messages.
@@ -60,7 +71,7 @@ $env:JAVA_HOME = 'C:\path\to\jdk-19'
 .\build.ps1 -Test -GuiTest  # all tests
 ```
 
-The project closure build passed 403 JUnit tests, including Swing tests. The JUnit runner is in `tools/lib`, so no download is needed.
+The project closure build passed 408 JUnit tests, including Swing tests. The JUnit runner is in `tools/lib`, so no download is needed.
 
 An optional `pom.xml` is supplied for IDEs: `mvn test package` creates `target/Rhino-iteration3.jar`. The checked build path is `build.ps1`.
 
