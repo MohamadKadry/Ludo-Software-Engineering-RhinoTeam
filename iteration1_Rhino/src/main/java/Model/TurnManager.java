@@ -67,7 +67,10 @@ public final class TurnManager {
         message = state.currentPlayer().name() + " starts. Roll the die.";
     }
 
+    public boolean shieldPending() { return movement.awaitingShield(); }
+
     public MoveResult roll() {
+        if (shieldPending()) return new MoveResult(false, "Wait for the shield decision.");
         if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return reject("Choose an opponent's piece to send back first.");
         if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
@@ -117,6 +120,7 @@ public final class TurnManager {
     }
 
     public MoveResult selectPiece(int playerId, int pieceId) {
+        if (shieldPending()) return new MoveResult(false, "Wait for the shield decision.");
         if (phase == TurnPhase.FINISHED) return new MoveResult(false, "This game has ended.");
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return chooseSurpriseTarget(playerId, pieceId);
         if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
@@ -162,7 +166,8 @@ public final class TurnManager {
             case TO_CASTLE -> piece.setProgress(-1);
             case BACK_THREE -> {
                 int moved = movement.moveBack(state, owner, pieceId, 3);
-                if (moved < 3) text += moved == 0 ? " It cannot move back." : " It could only move back " + moved + ".";
+                if (movement.shieldMessage() != null) text += " " + movement.shieldMessage();
+                else if (moved < 3) text += moved == 0 ? " It cannot move back." : " It could only move back " + moved + ".";
                 if (moved > 0) return resolveSquare(owner, pieceId, text);
             }
             case LOSE_NEXT_TURN -> {
@@ -198,6 +203,7 @@ public final class TurnManager {
      * capture and can set off another special square). Any 6 rolled before still gives another roll.
      */
     public MoveResult answer(String questionId, int answerIndex) {
+        if (shieldPending()) return new MoveResult(false, "Wait for the shield decision.");
         if (phase != TurnPhase.AWAITING_ANSWER || question == null) return reject("There is no question to answer.");
         if (!question.id().equals(questionId)) return reject("That is not the current question.");
         if (answerIndex < 0 || answerIndex > 3) return reject("Choose one of the four answers.");
@@ -210,7 +216,8 @@ public final class TurnManager {
         String who = state.players().get(player).name();
         String text = (correct ? "Right! " + who + "'s piece moves forward " : "Wrong. " + who + "'s piece goes back ")
             + moved + (moved == 1 ? " square." : " squares.")
-            + (moved < steps ? (correct ? " A Double Block or the finish stopped it." : " A Double Block or the start square stopped it.") : "")
+            + (movement.shieldMessage() != null ? " " + movement.shieldMessage()
+                : moved < steps ? (correct ? " A Double Block or the finish stopped it." : " A Double Block or the start square stopped it.") : "")
             + (correct ? "" : " The right answer was: " + question.options().get(question.correctIndex()) + ".");
         question = null;
         phase = TurnPhase.READY_TO_ROLL;
@@ -238,7 +245,8 @@ public final class TurnManager {
         int moved = movement.moveBack(state, playerId, pieceId, surpriseSteps);
         Player victim = state.players().get(playerId);
         String text = victim.name() + "'s piece " + (pieceId + 1) + " goes back " + moved + (moved == 1 ? " square." : " squares.")
-            + (moved < surpriseSteps ? " A Double Block or the start square stopped it." : "");
+            + (movement.shieldMessage() != null ? " " + movement.shieldMessage()
+                : moved < surpriseSteps ? " A Double Block or the start square stopped it." : "");
         surpriseTargets = List.of();
         phase = TurnPhase.READY_TO_ROLL;
         return moved > 0 ? resolveSquare(playerId, pieceId, text) : finishMove(text, turnAgain);
@@ -284,7 +292,7 @@ public final class TurnManager {
     private MoveResult reject(String text) { message = text; return new MoveResult(false, text); }
 
     /** True when the game can be saved: a roll is next and nothing (question, surprise, piece choice) is open. */
-    public boolean canSave() { return phase == TurnPhase.READY_TO_ROLL && !inBonusRoll; }
+    public boolean canSave() { return !shieldPending() && phase == TurnPhase.READY_TO_ROLL && !inBonusRoll; }
 
     /** The turn's own state for a saved game (Memento); call only when {@link #canSave()}. */
     public SavedGame.Turn saveTurn() {
@@ -303,13 +311,32 @@ public final class TurnManager {
         message = "Game continued. " + state.currentPlayer().name() + (bonusRollNext ? " rolls the UltraBoost extra turn." : " can roll now.");
     }
 
+    public boolean computerTurn() {
+        return phase != TurnPhase.FINISHED && state.currentPlayer().computer();
+    }
+
+    /** Runs one legal step; the controller schedules it on the UI thread between animations. */
+    public MoveResult playComputerStep() {
+        if (shieldPending()) return new MoveResult(false, "Wait for the shield decision.");
+        if (!computerTurn()) return new MoveResult(false, "It is not a computer turn.");
+        return switch (phase) {
+            case READY_TO_ROLL -> roll();
+            case AWAITING_SELECTION -> selectPiece(state.currentPlayerIndex(),
+                movement.computerChoice(state, state.currentPlayerIndex(), lastDice));
+            default -> new MoveResult(false, "Computer play is available only on Easy.");
+        };
+    }
+
     public GameSnapshot snapshot() {
         List<GameSnapshot.PlayerView> players = state.players().stream().map(p -> new GameSnapshot.PlayerView(
-            p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress())).toList())).toList();
-        return new GameSnapshot(state.board(), players, state.currentPlayerIndex(), phase, lastRoll,
-            lastRollPlayer, sixes, available, phase == TurnPhase.FINISHED ? finishedAt : clock.elapsedSeconds(),
-            message, state.ranking(), bonusRollNext || inBonusRoll ? bonusDice.kind() : dice.kind(), lastDice,
-            lastSurprise, surpriseTargets, List.copyOf(losesNextTurn), bonusRollNext,
-            phase == TurnPhase.AWAITING_ANSWER ? question : null, lastAnswer);
+            p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress())).toList(),
+            p.computer(), p.shieldAvailable())).toList();
+        boolean waiting = shieldPending();
+        return new GameSnapshot(state.board(), players, state.currentPlayerIndex(), waiting ? TurnPhase.AWAITING_SHIELD : phase, lastRoll,
+            lastRollPlayer, sixes, waiting ? List.of() : available, phase == TurnPhase.FINISHED ? finishedAt : clock.elapsedSeconds(),
+            waiting ? "The pieces share a square. Waiting for the defender's shield decision." : message,
+            state.ranking(), bonusRollNext || inBonusRoll ? bonusDice.kind() : dice.kind(), lastDice,
+            lastSurprise, waiting ? List.of() : surpriseTargets, List.copyOf(losesNextTurn), bonusRollNext,
+            !waiting && phase == TurnPhase.AWAITING_ANSWER ? question : null, lastAnswer);
     }
 }

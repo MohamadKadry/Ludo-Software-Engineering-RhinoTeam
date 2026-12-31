@@ -45,6 +45,36 @@ The report covers this match only. A saved game includes encrypted question atte
 Older saves still open, with results counted from the first answer recorded by this version.
 The eight-column history CSV stays unchanged. Review the results before leaving the finished board.
 
+## Computer mode and one-time capture shield
+
+On Easy, check **Play vs computer** in setup. The first seat is human and the other
+one to three seats are computer opponents. The computer rolls and chooses legal moves
+automatically. Medium, Hard and Custom remain local multiplayer.
+
+Each player starts with one shield in every game, on every level. When an opponent
+lands on a capturable piece's square, the defender can use the shield or save it for
+later. The prompt appears after the moving piece arrives. Using it prevents capture,
+so both pieces stay together on the landing square; movement and normal turn rules
+continue (a six still grants an extra roll). A computer uses its shield when threatened. Safe squares and Double Blocks retain their original rules;
+the shield does not prevent a surprise that sends its owner directly to the castle.
+
+The remaining shield and computer seats are saved at the same completed-turn
+checkpoints as the rest of the game. Older saves have local players and one shield
+per player. The question statistics and history formats are unchanged.
+
+## Question statistics (admin)
+
+Log in through Question management, then choose **Question statistics**. The dashboard shows
+each current question's appearances, correct answers, wrong answers, timeouts and accuracy.
+Filter by question difficulty or sort the table by a column. The cards summarize the selected level.
+Accuracy counts correct answers out of all completed attempts (including timeouts); an unanswered
+dialog only increases appearances. Review/practice answers in the learning dashboard are excluded.
+
+Counts are stored in `data/question-statistics.db` and survive restarts. Only a fingerprint of the
+question and numeric counts are stored there, never its text or answer choices. Editing a question
+creates a separate set of counts for the revised version. Deleted questions are not displayed.
+Statistics start collecting with this version; past games are not retroactively counted.
+
 ## What is in the game
 
 - Setup for 2ג€“4 players with names, colours and difficulty, with checks and clear error messages.

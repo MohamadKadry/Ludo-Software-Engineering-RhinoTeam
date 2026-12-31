@@ -21,6 +21,7 @@ public interface GameActions {
     void refreshClock();
 
     void answerQuestion(String questionId, int answerIndex);
+    default void questionShown(Model.Question question) { }
     default void questionExpired(String id, int wrongIndex) { answerQuestion(id, wrongIndex); }
     default void reviewAnswers() { }
 
@@ -40,6 +41,7 @@ public interface GameActions {
     // Question management (admin only). The controller checks the admin session on every call.
     /** Asks for the admin password (or to choose one on first use), then opens question management. */
     default void questionManagement() { }
+    default void questionStatistics() { }
     /** First use: chooses the admin password. The arrays are wiped. */
     default void adminSetUp(char[] password, char[] repeated) { }
     default void adminLogin(char[] password) { }

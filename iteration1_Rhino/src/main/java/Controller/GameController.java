@@ -16,12 +16,17 @@ public final class GameController implements GameActions {
     private final AdminAuth auth;
     private final java.nio.file.Path questionFile;   // null: questions kept in memory (tests)
     private final java.nio.file.Path adminLog;
+    private final QuestionStatisticsStore statistics;
+    private String statisticsProblem;
     private QuestionRepository catalog;
     /** The question database, opened in the background while the main menu is showing (see show()). */
     private java.util.concurrent.CompletableFuture<QuestionRepository> catalogLoading;
     private AdminSession session;
     private QuestionRepository questions;   // the protection proxy in front of the catalog
     private TurnManager turns;
+    private final javax.swing.Timer computerTimer;
+    private boolean shieldPrompts; // injected test controllers keep the old no-dialog policy
+    private long computerGeneration;
     private final List<LearningReport.Attempt> attempts = new ArrayList<>();
     /** The current game's clock; the Pause button stops and starts it. */
     private GameClock clock;
@@ -40,6 +45,7 @@ public final class GameController implements GameActions {
         this(RandomDie::new, RandomDie::new, HistoryStore.atDefaultLocation(), AdminAuth.atDefaultLocation(),
             DataFolder.file("questions.db"), DataFolder.file("admin-log.csv"));
         sounds = Sounds.system();
+        shieldPrompts = true;
         saves = SavedGameStore.atDefaultLocation();
     }
     /** For tests: where the game in progress is saved. */
@@ -60,7 +66,11 @@ public final class GameController implements GameActions {
         this.dice = Objects.requireNonNull(dice); this.boostDice = Objects.requireNonNull(boostDice);
         this.history = Objects.requireNonNull(history);
         this.auth = Objects.requireNonNull(auth); this.questionFile = questionFile; this.adminLog = adminLog;
+        statistics = questionFile == null ? QuestionStatisticsStore.inMemory()
+                : QuestionStatisticsStore.at(questionFile.resolveSibling("question-statistics.db"));
         window = new MainWindow(this);
+        computerTimer = new javax.swing.Timer(500, e -> computerStep());
+        computerTimer.setRepeats(false);
         publisher.addObserver(window::display);
         publisher.addObserver(new GameSounds(effect -> sounds.play(effect)));
     }
@@ -90,10 +100,12 @@ public final class GameController implements GameActions {
     }
 @Override
 public void newGame() {
-
+    if (shieldPending()) return;
+    stopComputer();
     if (turns != null
             && !turns.snapshot().finished()
             && !window.confirmNewGame()) {
+        scheduleComputer();
         return;
     }
     if (turns == null && saves.exists() && window.choose("New game", "Start over?",
@@ -105,19 +117,21 @@ public void newGame() {
     turns = null;
     window.showSetup();
 }
-    @Override public void mainMenu() { window.showHome(); }
+    @Override public void mainMenu() { if (!shieldPending()) { stopComputer(); window.showHome(); } }
 
     /**
      * The Exit button on the board: asks "Are you sure?" and, on Exit, goes back to the main menu.
      * The clock stops while the question is open. The game stays saved, so it can be continued later.
      */
     @Override public void exitGame() {
+        if (shieldPending()) return;
+        stopComputer();
         if (turns == null || turns.snapshot().finished()) { turns = null; window.showHome(); return; }
         boolean wasPaused = paused();
         if (!wasPaused) clock.pause();
         boolean pending = !turns.canSave();
         boolean saved = pending ? !saveFailed && saves.exists() : save();
-        if (!window.confirmExit(pending, saved)) { if (!wasPaused) clock.resume(); refreshClock(); return; }
+        if (!window.confirmExit(pending, saved)) { if (!wasPaused) clock.resume(); refreshClock(); scheduleComputer(); return; }
         turns = null;
         window.showPaused(false);
         window.showHome();
@@ -131,15 +145,17 @@ public void newGame() {
     }
     /** Starts a game with the given rules: a level's own rules, or the players' custom rules. */
     @Override public void startGame(List<PlayerSpec> players, GameSettings rules) {
+        if (shieldPending()) return;
         try {
             if (rules == null) throw new IllegalArgumentException("Choose a difficulty.");
+            stopComputer();
             long seed = new Random().nextLong();
             GameState state = GameFactory.create(players, rules, new Random(seed));
             DiceStrategy strategy = DiceStrategy.forKind(rules.dice(), dice.get(), boostDice);
             DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
             clock = new GameClock();
             turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
-                new QuestionService(questionBank(), new Random()), new MovementService(), clock);
+                new QuestionService(questionBank(), new Random()), new MovementService(this::chooseShield), clock);
             attempts.clear();
             settings = rules; startedAt = java.time.LocalDateTime.now().withNano(0); recorded = false;
             boardSeed = seed;
@@ -147,20 +163,42 @@ public void newGame() {
             window.showGameLabel(rules.label());
             window.showGame(turns.snapshot());
             save();
+            scheduleComputer();
             
         } catch (IllegalArgumentException error) { window.showSetupError(error.getMessage()); }
     }
-    @Override public void roll() { if (turns != null && !paused()) { turns.roll(); afterMove(); } }
+    @Override public void roll() {
+        if (turns != null && !shieldPending() && !paused() && !turns.computerTurn()) {
+            rollHumanTurn(turns);
+            afterMove();
+        }
+    }
+
+    /** A non-six with exactly one unfinished piece on the board needs no manual selection. */
+    static void rollHumanTurn(TurnManager turns) {
+        if (!turns.roll().accepted()) return;
+        GameSnapshot rolled = turns.snapshot();
+        if (rolled.phase() != TurnPhase.AWAITING_SELECTION || rolled.lastRoll() == 6
+                || rolled.availablePieces().size() != 1) return;
+        GameSnapshot.PlayerView player = rolled.players().get(rolled.currentPlayer());
+        int finish = rolled.board().finishProgress(player.color());
+        List<GameSnapshot.PieceView> active = player.pieces().stream()
+                .filter(piece -> !piece.inCastle() && piece.progress() < finish)
+                .toList();
+        if (active.size() == 1 && rolled.availablePieces().contains(active.get(0).id()))
+            turns.selectPiece(rolled.currentPlayer(), active.get(0).id());
+    }
     @Override public void selectPiece(int playerId, int pieceId) {
-        if (turns != null && !paused()) { turns.selectPiece(playerId, pieceId); afterMove(); }
+        if (turns != null && !shieldPending() && !paused() && !turns.computerTurn()) { turns.selectPiece(playerId, pieceId); afterMove(); }
     }
     @Override public boolean paused() { return clock != null && clock.isPaused(); }
     /** Pause stops the game clock and the question timer; nothing can be moved until Resume. */
     @Override public void setPaused(boolean on) {
-        if (turns == null || turns.snapshot().finished() || on == paused()) return;
-        if (on) clock.pause(); else clock.resume();
+        if (turns == null || shieldPending() || turns.snapshot().finished() || on == paused()) return;
+        if (on) { stopComputer(); clock.pause(); } else clock.resume();
         window.showPaused(on);
         refreshClock();
+        if (!on) scheduleComputer();
     }
     /** True when there is a saved game that can be continued. */
     @Override public boolean hasSavedGame() { return saves.exists(); }
@@ -173,6 +211,8 @@ public void newGame() {
 
     /** Continues the saved game exactly where it was: same board, pieces, turn and clock. */
     @Override public void continueGame() {
+        if (shieldPending()) return;
+        stopComputer();
         SavedGame saved = saves.load().orElse(null);
         if (saved == null) { window.showHome(); return; }
         GameState state = saved.rebuild();
@@ -181,7 +221,7 @@ public void newGame() {
         DiceStrategy bonus = new UltraBoostDiceStrategy(dice.get(), boostDice.apply(DiceKind.ULTRABOOST.boostFaces()));
         clock = GameClock.resumedAt(saved.elapsed());
         turns = new TurnManager(state, strategy, bonus, dice.get(), new SurpriseDeck(new Random()),
-            new QuestionService(questionBank(), new Random()), new MovementService(), clock);
+            new QuestionService(questionBank(), new Random()), new MovementService(this::chooseShield), clock);
         turns.restoreTurn(saved.turn());
         attempts.clear();
         attempts.addAll(saved.attempts());
@@ -192,6 +232,7 @@ public void newGame() {
         window.showPaused(false);
         window.showGameLabel(rules.label());
         window.showGame(turns.snapshot());
+        scheduleComputer();
     }
 
     private boolean saveFailed;
@@ -204,7 +245,7 @@ public void newGame() {
             if (s.finished()) { saves.delete(); return false; }
             if (!turns.canSave()) return false;   // a question, surprise or piece choice is open: keep the save from before the roll
             List<SavedGame.SavedPlayer> players = s.players().stream().map(p -> new SavedGame.SavedPlayer(p.name(), p.color(),
-                p.pieces().stream().map(GameSnapshot.PieceView::progress).toList())).toList();
+                p.pieces().stream().map(GameSnapshot.PieceView::progress).toList(), p.computer(), p.shieldAvailable())).toList();
             saves.save(new SavedGame(settings, boardSeed, startedAt.toString(), s.elapsedSeconds(), players, s.ranking(), turns.saveTurn(), attempts));
             saveFailed = false;
             return true;
@@ -232,7 +273,43 @@ public void newGame() {
                     window.showQuestion(asked, this, settings.questionSeconds());   // Medium 60 s, Hard 30 s, custom: chosen or none
             });
         }
+        scheduleComputer();
     }
+
+    private boolean shieldPending() { return turns != null && turns.shieldPending(); }
+
+    private boolean chooseShield(MovementService.CaptureAttempt attempt) {
+        if (attempt.defenderComputer()) return true;
+        if (!shieldPrompts) return false;
+        stopComputer();
+        return window.confirmShield(turns.snapshot(), attempt);
+    }
+
+    private void stopComputer() {
+        computerGeneration++;
+        computerTimer.stop();
+    }
+
+    private boolean canComputerPlay() {
+        return turns != null && !shieldPending() && !paused() && window.gameShowing() && turns.computerTurn();
+    }
+
+    private void scheduleComputer() {
+        stopComputer();
+        if (!canComputerPlay()) return;
+        long generation = computerGeneration;
+        window.afterBoardMoves(() -> {
+            if (generation == computerGeneration && canComputerPlay()) computerTimer.restart();
+        });
+    }
+
+    private void computerStep() {
+        if (!canComputerPlay()) return;
+        if (turns.snapshot().phase() == TurnPhase.READY_TO_ROLL) window.animateComputerRoll();
+        MoveResult result = turns.playComputerStep();
+        if (result.accepted()) afterMove();
+    }
+
     /** The finished games, newest first. */
     @Override public void history() {
         List<GameRecord> games;
@@ -257,13 +334,30 @@ public void newGame() {
         if (turns != null && turns.snapshot().finished())
             window.showLearning(turns.snapshot().players(), List.copyOf(attempts));
     }
+    @Override public void questionShown(Question question) {
+        if (turns != null && turns.snapshot().phase() == TurnPhase.AWAITING_ANSWER
+                && question.equals(turns.snapshot().question())) {
+            recordStatistics(() -> statistics.recordShown(question));
+        }
+    }
+
+    private void recordStatistics(Runnable write) {
+        try { write.run(); }
+        catch (RuntimeException e) {
+            // A statistics failure must never interrupt play or change the answer's effect.
+            statisticsProblem = "Some question statistics could not be saved. " + e.getMessage();
+        }
+    }
+
     private void submitAnswer(String questionId, int answerIndex, boolean expired) {
-        if (turns == null) return;
+        if (turns == null || shieldPending()) return;
         Question asked = turns.snapshot().question();
         MoveResult result = turns.answer(questionId, answerIndex);
         if (!result.accepted() || asked == null) return;
         GameSnapshot.AnswerOutcome outcome = turns.snapshot().lastAnswer();
         attempts.add(new LearningReport.Attempt(outcome.playerId(), asked, expired ? -1 : answerIndex));
+        recordStatistics(() -> statistics.recordResult(asked, expired ? QuestionStatisticsStore.Outcome.TIMEOUT
+                : outcome.correct() ? QuestionStatisticsStore.Outcome.CORRECT : QuestionStatisticsStore.Outcome.WRONG));
         window.questionAnswered(outcome.correct(), asked.correctIndex(), answerIndex, result.message());
         afterMove();
     }
@@ -278,6 +372,18 @@ public void newGame() {
         try { ready = auth.isSetUp(); }
         catch (RuntimeException e) { window.choose("Question management", "Cannot open", MainWindow.text(e.getMessage()), new String[]{"OK"}, 0); return; }
         window.showAdminLogin(!ready);
+    }
+
+    @Override public void questionStatistics() {
+        if (!guard()) return;
+        try {
+            List<Question> bank = questions.findAll();
+            session.touch();
+            window.showQuestionStatistics(statistics.rows(bank), statisticsProblem);
+        } catch (AdminAccessException e) { adminCheckDenied(e); }
+        catch (RuntimeException e) {
+            window.showQuestionStatistics(List.of(), "Could not load question statistics: " + e.getMessage());
+        }
     }
 
     @Override public void adminSetUp(char[] password, char[] repeated) {

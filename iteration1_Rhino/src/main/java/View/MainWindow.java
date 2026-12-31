@@ -275,6 +275,52 @@ public void display(GameSnapshot snapshot) {
         if (questionPause != null) questionPause.accept(on);
     }
     /** Runs {@code action} after the moving piece has reached its square. */
+    public boolean gameShowing() { return game.isShowing(); }
+    public void animateComputerRoll() { game.animateComputerRoll(); }
+    /** Show the landing with both pieces present, wait for the board animation, then let the defender decide. */
+    public boolean confirmShield(GameSnapshot landing, Model.MovementService.CaptureAttempt attempt) {
+        GameSnapshot.PlayerView defender = landing.players().get(attempt.defenderId());
+        Model.Cell cell = landing.board().pieceSquare(defender.color(),
+            defender.pieces().get(attempt.pieceId()).progress()).cell();
+        // Keep the prompt on the opposite side from the captured square.
+        boolean right = cell.column() < landing.board().gridSize() / 2;
+        JDialog question = questionDialog != null && questionDialog.isShowing() ? questionDialog : null;
+        Point previousQuestionLocation = question == null ? null : question.getLocation();
+        boolean questionWasEnabled = question != null && question.isEnabled();
+        if (question != null) {
+            placeAtSide(question, right);
+            question.setEnabled(false);
+        }
+        try {
+            game.display(landing);
+            // A synchronous model decision, but the Swing event queue remains live during the walk.
+            SecondaryLoop wait = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+            game.whenBoardSettled(() -> SwingUtilities.invokeLater(() -> {
+                game.paintImmediately(0, 0, game.getWidth(), game.getHeight());
+                wait.exit();
+            }));
+            wait.enter();
+            if (!isDisplayable() || !game.isShowing()) return false;
+            if (question != null) question.setEnabled(questionWasEnabled);
+            return choose("Capture shield", "Use your shield?",
+                text(Bidi.isolate(attempt.defenderName()) + ", " + Bidi.isolate(attempt.attackerName())
+                    + " landed on the same square as your piece " + (attempt.pieceId() + 1) + ". "
+                    + "Use your one-time shield to keep both pieces on this square, or save it and return your piece to the castle."),
+                new String[]{"Save shield", "Use shield"}, 1, right) == 1;
+        } finally {
+            if (question != null && question.isDisplayable()) {
+                question.setLocation(previousQuestionLocation);
+                question.setEnabled(questionWasEnabled);
+            }
+        }
+    }
+
+    private void placeAtSide(Window popup, boolean right) {
+        Rectangle bounds = getBounds();
+        int x = right ? bounds.x + Math.max(0, bounds.width - popup.getWidth() - 12) : bounds.x + 12;
+        int y = bounds.y + Math.max(0, (bounds.height - popup.getHeight()) / 2);
+        popup.setLocation(x, y);
+    }
     public void afterBoardMoves(Runnable action) { game.whenBoardSettled(action); }
     /** Turns piece movement animation on or off (tests that play a whole game in one go turn it off). */
     public void setAnimated(boolean animated) { game.setAnimated(animated); }
@@ -398,6 +444,7 @@ public void display(GameSnapshot snapshot) {
         dialog.pack();
         dialog.setSize(Math.max(540, dialog.getWidth()), Math.max(420, dialog.getHeight()));
         dialog.setLocationRelativeTo(this);
+        actions.questionShown(question);
         dialog.setVisible(true);
         if (questionDialog == dialog) clearQuestion();   // closed some other way: never leave a stale question behind
         Runnable next = nextQuestion;
@@ -522,6 +569,9 @@ private void showMatchComplete(GameSnapshot snapshot) {
     public void showAdmin(java.util.List<Model.Question> questions, String file, String message, boolean error, boolean damaged) {
         timer.stop(); admin.show(questions, file, message, error, damaged); cards.show(content, "admin");
     }
+    public void showQuestionStatistics(java.util.List<Model.QuestionStatisticsStore.Row> rows, String problem) {
+        timer.stop(); admin.showStatistics(rows, problem); cards.show(content, "admin");
+    }
     public void selectQuestion(String id) { admin.select(id); }
     public void adminMessage(String message, boolean error) { admin.message(message, error); }
     AdminPanel adminPanel() { return admin; }
@@ -574,7 +624,12 @@ private void showMatchComplete(GameSnapshot snapshot) {
      * is brass). Returns the chosen button's index, or -1 when the window is closed or Esc is pressed.
      */
     public int choose(String title, String heading, JComponent body, String[] options, int primary) {
-        JDialog dialog = new JDialog(this, title, true);
+        return choose(title, heading, body, options, primary, null);
+    }
+
+    private int choose(String title, String heading, JComponent body, String[] options, int primary, Boolean right) {
+        Window owner = questionDialog != null && questionDialog.isShowing() ? questionDialog : this;
+        JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setName("dialog_" + title.replace(' ', '_'));
         JPanel root = Theme.feltPanel(new BorderLayout(0, 18));
         root.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BRASS, 1), new EmptyBorder(24, 28, 22, 28)));
@@ -599,7 +654,7 @@ private void showMatchComplete(GameSnapshot snapshot) {
         dialog.pack();
         dialog.setMinimumSize(new Dimension(420, dialog.getHeight()));
         dialog.setResizable(false);
-        dialog.setLocationRelativeTo(this);
+        if (right == null) dialog.setLocationRelativeTo(this); else placeAtSide(dialog, right);
         dialog.setVisible(true);
         return result[0];
     }

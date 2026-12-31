@@ -3,6 +3,7 @@ package View;
 import Model.Difficulty;
 import Model.Question;
 import Model.QuestionCatalog;
+import Model.QuestionStatisticsStore;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
@@ -50,6 +51,7 @@ public final class AdminPanel extends JPanel {
     private final JPanel bodyPanel = new JPanel(body);
     private final JLabel damagedText = Theme.label(" ", 15f, Fonts.Weight.REGULAR, Theme.MUTED);
     private final Timer sessionCheck;
+    private final QuestionStatisticsPanel statistics;
     private List<Question> all = List.of();
     private String editing; // the question number being edited, or null for a new question
 
@@ -106,6 +108,8 @@ public final class AdminPanel extends JPanel {
         bodyPanel.setOpaque(false);
         bodyPanel.add(main, "bank");
         bodyPanel.add(damaged(), "damaged");
+        statistics = new QuestionStatisticsPanel(actions);
+        bodyPanel.add(statistics, "statistics");
         add(bodyPanel, BorderLayout.CENTER);
 
         JPanel footer = new JPanel(new BorderLayout(16, 0));
@@ -178,6 +182,15 @@ public final class AdminPanel extends JPanel {
         sessionCheck.start();
     }
 
+    public void showStatistics(List<QuestionStatisticsStore.Row> rows, String problem) {
+        statistics.show(rows, problem);
+        body.show(bodyPanel, "statistics");
+        location.setText("Question statistics are stored locally.");
+        location.setToolTipText(null);
+        message(null, false);
+        sessionCheck.start();
+    }
+
     public void message(String text, boolean error) {
         status.setText(text == null ? " " : text);
         status.setToolTipText(text);
@@ -238,6 +251,10 @@ public final class AdminPanel extends JPanel {
         find.add(searchLabel, BorderLayout.WEST);
         find.add(search, BorderLayout.CENTER);
         tools.add(find, BorderLayout.CENTER);
+        JButton stats = Theme.button("adminQuestionStatistics", "Question statistics", Theme.Kind.SECONDARY);
+        stats.setPreferredSize(new Dimension(120, 40));
+        stats.addActionListener(e -> actions.questionStatistics());
+        tools.add(stats, BorderLayout.SOUTH);
         col.add(tools, BorderLayout.NORTH);
 
         styleTable();

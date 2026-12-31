@@ -57,7 +57,7 @@ public final class BoardPanel extends JPanel {
         });
         addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                if (paused) return;
+                if (paused || snapshot == null || snapshot.phase() == TurnPhase.AWAITING_SHIELD) return;
                 for (int i = hits.size() - 1; i >= 0; i--) {
                     Hit hit = hits.get(i);
                     if (hit.shape.contains(e.getPoint())) { selection.accept(hit.player, hit.piece); return; }
@@ -529,7 +529,7 @@ public final class BoardPanel extends JPanel {
     }
 
     private void drawPiece(Graphics2D g, GameSnapshot.PlayerView player, GameSnapshot.PieceView piece, double cx, double cy, double radius) {
-        boolean movable = player.id() == snapshot.currentPlayer() && snapshot.phase() == TurnPhase.AWAITING_SELECTION
+        boolean movable = !player.computer() && player.id() == snapshot.currentPlayer() && snapshot.phase() == TurnPhase.AWAITING_SELECTION
             && snapshot.availablePieces().contains(piece.id())
             || snapshot.phase() == TurnPhase.AWAITING_SURPRISE_TARGET && snapshot.surpriseTargets().contains(new PieceRef(player.id(), piece.id()));
         PlayerColor color = player.color();

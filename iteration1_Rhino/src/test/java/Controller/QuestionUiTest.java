@@ -87,6 +87,15 @@ class QuestionUiTest {
             review.doClick();
             assertEquals(answered, reviewed, "each confirmed response appears exactly once");
             assertEquals(ranking, controller.snapshot().ranking());
+            controller.adminSetUp("Statistics123".toCharArray(), "Statistics123".toCharArray());
+            ((JButton) find(controller.window(), "adminQuestionStatistics")).doClick();
+            assertTrue(find(controller.window(), "questionStatisticsPanel").isShowing());
+            assertEquals(answered, Integer.parseInt(((JLabel) find(controller.window(), "questionStatsShown")).getText()));
+            int correct = Integer.parseInt(((JLabel) find(controller.window(), "questionStatsCorrect")).getText());
+            int wrong = Integer.parseInt(((JLabel) find(controller.window(), "questionStatsWrong")).getText());
+            int timeouts = Integer.parseInt(((JLabel) find(controller.window(), "questionStatsTimeouts")).getText());
+            assertEquals(answered, correct + wrong + timeouts, "each accepted answer is counted exactly once");
+            assertEquals(wrongShown, wrong);
             return null;
         });
         assertTrue(wrongShown > 0, "wrong answers were shown");
