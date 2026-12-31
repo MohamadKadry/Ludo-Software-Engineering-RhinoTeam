@@ -18,6 +18,7 @@ public final class TurnManager {
     private int sixes, lastRoll, lastRollPlayer = -1;
     private DiceRoll lastDice;
     private List<Integer> available = List.of();
+    private java.util.Map<Integer, Integer> landings = java.util.Map.of();
     private long finishedAt;
     private String message;
     // Surprise state
@@ -95,7 +96,8 @@ public final class TurnManager {
             return accept(player + " rolled a third consecutive 6. This roll is cancelled; earlier moves stay. " + nextPrompt());
         }
         if (!bonus) sixes = result == 6 ? sixes + 1 : 0;
-        available = movement.availablePieces(state, state.currentPlayerIndex(), rolled);
+        landings = movement.destinations(state, state.currentPlayer(), rolled);
+        available = List.copyOf(landings.keySet());
         String what = player + (bonus ? " (extra turn) rolled " : " rolled ") + describe(rolled);
         if (available.isEmpty()) {
             // A 6 on the step die gives another roll, also on the surprise UltraBoost roll (then with the level's own dice).
@@ -329,7 +331,9 @@ public final class TurnManager {
 
     public GameSnapshot snapshot() {
         List<GameSnapshot.PlayerView> players = state.players().stream().map(p -> new GameSnapshot.PlayerView(
-            p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress())).toList(),
+            p.id(), p.name(), p.color(), p.pieces().stream().map(piece -> new GameSnapshot.PieceView(piece.id(), piece.progress(),
+                phase == TurnPhase.AWAITING_SELECTION && !shieldPending() && p == state.currentPlayer() && !p.computer()
+                    ? landings.get(piece.id()) : null)).toList(),
             p.computer(), p.shieldAvailable())).toList();
         boolean waiting = shieldPending();
         return new GameSnapshot(state.board(), players, state.currentPlayerIndex(), waiting ? TurnPhase.AWAITING_SHIELD : phase, lastRoll,

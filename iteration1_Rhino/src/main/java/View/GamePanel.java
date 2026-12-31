@@ -143,6 +143,15 @@ public final class GamePanel extends JPanel {
             pieces[i] = Theme.button("piece" + i, Integer.toString(i + 1), Theme.Kind.SECONDARY);
             pieces[i].getAccessibleContext().setAccessibleName("Piece " + (i + 1));
             pieces[i].addActionListener(e -> actions.selectPiece(currentPlayerId, id));
+            JButton button = pieces[i];
+            button.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { if (button.isEnabled()) board.previewPiece(id); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { board.previewPiece(-1); }
+            });
+            button.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override public void focusGained(java.awt.event.FocusEvent e) { board.previewPiece(id); }
+                @Override public void focusLost(java.awt.event.FocusEvent e) { board.previewPiece(-1); }
+            });
             pieceGrid.add(pieces[i]);
         }
         pieceGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42)); pieceGrid.setPreferredSize(new Dimension(280, 42));
@@ -221,7 +230,7 @@ public final class GamePanel extends JPanel {
         boolean ready = snapshot.phase() == TurnPhase.READY_TO_ROLL;
         turnNote.setText(cpu && !shieldWaiting ? "Computer is playing" : switch (snapshot.phase()) {
             case READY_TO_ROLL -> color.label() + "'s turn · roll the die";
-            case AWAITING_SELECTION -> "Choose a highlighted piece";
+            case AWAITING_SELECTION -> "Hover to preview, click to move";
             case AWAITING_SURPRISE_TARGET -> "Surprise · pick an opponent's piece";
             case AWAITING_ANSWER -> "Question · answer to move";
             case AWAITING_SHIELD -> "Waiting for shield decision";

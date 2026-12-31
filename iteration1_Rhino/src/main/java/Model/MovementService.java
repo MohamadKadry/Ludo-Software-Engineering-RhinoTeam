@@ -102,7 +102,7 @@ public final class MovementService {
      * on the board can make a full move. Bringing a piece out of the castle is always offered as well: with a 6
      * the player may choose between leaving the castle and the partial move (teacher, forum 5/12).
      */
-    private Map<Integer, Integer> destinations(GameState state, Player player, DiceRoll roll) {
+    Map<Integer, Integer> destinations(GameState state, Player player, DiceRoll roll) {
         Map<Integer, Integer> full = new TreeMap<>(), partial = new TreeMap<>(), release = new TreeMap<>();
         for (Piece piece : player.pieces()) {
             int steps = stepsFor(state, player, piece, roll);

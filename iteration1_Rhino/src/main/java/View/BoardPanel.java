@@ -32,6 +32,13 @@ public final class BoardPanel extends JPanel {
     private record SquareHit(Shape shape, Cell cell, String text) { }
     private transient List<SquareHit> squareHits = new ArrayList<>();
     private transient Cell hovered;
+    private int preview = -1;
+
+    void previewPiece(int id) {
+        if (snapshot == null || paused || snapshot.phase() != TurnPhase.AWAITING_SELECTION
+                || !snapshot.availablePieces().contains(id)) id = -1;
+        if (preview != id) { preview = id; repaint(); }
+    }
     private final javax.swing.Timer pulse;
     private float phase;
     /** True after a quiet spell: the pieces the player can move send out a brass ripple (see IdleHint). */
@@ -66,8 +73,13 @@ public final class BoardPanel extends JPanel {
         });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override public void mouseMoved(MouseEvent e) {
-                boolean over = false;
-                for (Hit hit : hits) if (hit.movable && hit.shape.contains(e.getPoint())) { over = true; break; }
+                int candidate = -1;
+                for (int i = hits.size() - 1; i >= 0; i--) {
+                    Hit hit = hits.get(i);
+                    if (hit.shape.contains(e.getPoint())) { if (hit.movable) candidate = hit.piece; break; }
+                }
+                boolean over = candidate >= 0;
+                previewPiece(candidate);
                 setCursor(Cursor.getPredefinedCursor(over ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
                 Cell now = null;
                 for (SquareHit sq : squareHits) if (sq.shape.contains(e.getPoint())) { now = sq.cell; break; }
@@ -75,7 +87,7 @@ public final class BoardPanel extends JPanel {
             }
         });
         addMouseListener(new MouseAdapter() {
-            @Override public void mouseExited(MouseEvent e) { if (hovered != null) { hovered = null; repaint(); } }
+            @Override public void mouseExited(MouseEvent e) { previewPiece(-1); if (hovered != null) { hovered = null; repaint(); } }
         });
         addHierarchyListener(e -> { if (!isShowing()) pulse.stop(); else updatePulse(); });
     }
@@ -88,6 +100,7 @@ public final class BoardPanel extends JPanel {
     public void display(GameSnapshot snapshot) {
         GameSnapshot before = this.snapshot;
         this.snapshot = snapshot;
+        preview = -1;
         walks.clear();
         if (animated && isShowing() && before != null && snapshot != null && before.board() == snapshot.board()) planWalks(before, snapshot);
         if (walks.isEmpty()) { walker.stop(); settle(); } else if (!walker.isRunning()) walker.start();
@@ -109,6 +122,7 @@ public final class BoardPanel extends JPanel {
     void setPaused(boolean on) {
         if (paused == on) return;
         paused = on;
+        preview = -1;
         repaint();
     }
 
@@ -295,7 +309,34 @@ public final class BoardPanel extends JPanel {
                 GameSnapshot.PlayerView p = snapshot.players().get(w.player());
                 drawPiece(g, p, p.pieces().get(w.piece()), cx, cy, radius);
             }
+            if (preview >= 0 && !paused && walks.isEmpty()) drawPreview(g, bx, by, u);
         } finally { g.dispose(); }
+    }
+
+    /** Outline the first landing, including release and finish, without covering an occupant. */
+    private void drawPreview(Graphics2D g, float bx, float by, float u) {
+        var player = snapshot.players().get(snapshot.currentPlayer());
+        var piece = player.pieces().get(preview);
+        if (piece.landing() == null) return;
+        Point2D to = unitPoint(player, preview, piece.landing());
+        double x = bx + to.getX() * u, y = by + to.getY() * u;
+        double r = u * .48;
+        Shape marker = new RoundRectangle2D.Double(x-r, y-r, 2*r, 2*r, u*.28, u*.28);
+        g.setStroke(new BasicStroke(Math.max(4f, u*.18f)));
+        g.setColor(Theme.BOARD_INK);
+        g.draw(marker);
+        g.setStroke(new BasicStroke(Math.max(2f, u*.09f)));
+        g.setColor(new Color(0xffda68));
+        g.draw(marker);
+        // A contrasting pointer above the target, flipped at the top edge.
+        double side = to.getY() < 1 ? 1 : -1;
+        Path2D tip = new Path2D.Double();
+        tip.moveTo(x, y + side*r);
+        tip.lineTo(x - u*.23, y + side*u*.78);
+        tip.lineTo(x + u*.23, y + side*u*.78);
+        tip.closePath();
+        g.setColor(Theme.BOARD_INK); g.draw(tip);
+        g.setColor(new Color(0xffda68)); g.fill(tip);
     }
 
     private int[] castleOrigin(PlayerColor color) {

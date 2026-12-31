@@ -35,7 +35,9 @@ public record GameSnapshot(Board board, List<PlayerView> players, int currentPla
             null, List.of(), List.of(), false, null, null);
     }
     public boolean finished() { return phase == TurnPhase.FINISHED; }
-    public record PieceView(int id, int progress) { public boolean inCastle() { return progress == -1; } }
+    public record PieceView(int id, int progress, Integer landing) {
+        public PieceView(int id, int progress) { this(id, progress, null); }
+        public boolean inCastle() { return progress == -1; } }
     public record PlayerView(int id, String name, PlayerColor color, List<PieceView> pieces,
             boolean computer, boolean shieldAvailable) {
         public PlayerView(int id, String name, PlayerColor color, List<PieceView> pieces) {
