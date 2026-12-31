@@ -52,7 +52,17 @@ public final class GamePanel extends JPanel {
         JPanel top = new JPanel(new BorderLayout()); top.setOpaque(false);
         top.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE_SOFT), new EmptyBorder(8, 20, 8, 20)));
         level.getAccessibleContext().setAccessibleName("Difficulty: Easy");
-        top.add(level, BorderLayout.WEST);
+        JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        options.setOpaque(false);
+        JCheckBox symbols = new JCheckBox("Shapes");
+        symbols.setName("colorBlindMode");
+        symbols.setOpaque(false);
+        symbols.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
+        symbols.setForeground(Theme.TEXT);
+        symbols.setToolTipText("Color blind mode: match the shapes. Questions: E = Easy, M = Medium, H = Hard.");
+        symbols.getAccessibleContext().setAccessibleName("Color blind mode: show team shapes");
+        options.add(level); options.add(symbols);
+        top.add(options, BorderLayout.WEST);
         clock.setName("gameClock"); clock.setHorizontalAlignment(SwingConstants.CENTER);
         clock.getAccessibleContext().setAccessibleName("Game time");
         top.add(clock, BorderLayout.CENTER);
@@ -79,6 +89,12 @@ public final class GamePanel extends JPanel {
         add(top, BorderLayout.NORTH);
 
         board = new BoardPanel(actions::selectPiece);
+        symbols.addActionListener(e -> {
+            board.setSymbols(symbols.isSelected());
+            turnDot.symbols = symbols.isSelected();
+            for (Dot dot : playerDots) dot.symbols = symbols.isSelected();
+            repaint();
+        });
         JPanel boardWrap = new JPanel(new BorderLayout()); boardWrap.setOpaque(false);
         boardWrap.setBorder(new EmptyBorder(12, 12, 12, 4));
         boardWrap.add(board);
@@ -225,7 +241,7 @@ public final class GamePanel extends JPanel {
         PlayerColor color = active.color();
         Theme.setText(current, Bidi.isolate(active.name()), Fonts.Weight.SEMIBOLD, 22f);
         current.setForeground(Theme.text(color)); current.setToolTipText(active.name());
-        turnDot.color = Theme.piece(color); turnDot.repaint();
+        turnDot.team = color; turnDot.color = Theme.piece(color); turnDot.repaint();
         boolean cpu = active.computer() && !snapshot.finished();
         boolean ready = snapshot.phase() == TurnPhase.READY_TO_ROLL;
         turnNote.setText(cpu && !shieldWaiting ? "Computer is playing" : switch (snapshot.phase()) {
@@ -341,7 +357,7 @@ public final class GamePanel extends JPanel {
             playerStats[i].setToolTipText((p.computer() ? "Computer · " : "")
                 + (p.shieldAvailable() ? "One shield available" : "No shield available")
                 + (snapshot.losesNextTurn().contains(i) ? " · skips next turn" : ""));
-            playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
+            playerDots[i].team = p.color(); playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
         }
     }
 
@@ -356,12 +372,15 @@ public final class GamePanel extends JPanel {
     private static final class Dot extends JComponent {
         private static final long serialVersionUID = 1L;
         Color color = Theme.LINE; boolean ring;
+        PlayerColor team;
+        boolean symbols;
         Dot(int size) { setPreferredSize(new Dimension(size + 4, size + 4)); }
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             float s = Math.min(getWidth(), getHeight()) - 4, x = (getWidth() - s) / 2f, y = (getHeight() - s) / 2f;
-            g.setColor(color); g.fill(new Ellipse2D.Float(x, y, s, s));
+            if (symbols && team != null) BoardPanel.badge(g, team, getWidth()/2.0, getHeight()/2.0, s/2);
+            else { g.setColor(color); g.fill(new Ellipse2D.Float(x, y, s, s)); }
             if (ring) { g.setColor(Theme.TEXT); g.setStroke(new BasicStroke(1.5f)); g.draw(new Ellipse2D.Float(x - 1.5f, y - 1.5f, s + 3, s + 3)); }
             g.dispose();
         }

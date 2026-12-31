@@ -43,6 +43,16 @@ public final class BoardPanel extends JPanel {
     private float phase;
     /** True after a quiet spell: the pieces the player can move send out a brass ripple (see IdleHint). */
     private boolean idleHint;
+    private boolean symbols;
+
+    void setSymbols(boolean enabled) { symbols = enabled; repaint(); }
+
+    static void badge(Graphics2D g, PlayerColor color, double x, double y, double r) {
+        var disc = new Ellipse2D.Double(x-r, y-r, 2*r, 2*r);
+        g.setColor(Color.WHITE); g.fill(disc);
+        g.setColor(INK); g.setStroke(new BasicStroke(1f)); g.draw(disc);
+        g.fill(SoldierPiece.jewel(color, x, y, r*.71));
+    }
     /** Pieces walking square by square to their new place; empty when nothing moves. */
     private final transient List<Walk> walks = new ArrayList<>();
     private final javax.swing.Timer walker;
@@ -378,6 +388,7 @@ public final class BoardPanel extends JPanel {
         g.setColor(name == null ? new Color(255, 255, 255, 170) : Theme.onPiece(color));
         float tx = Bidi.startsRightToLeft(shown) ? x + side - 0.75f * u - fm.stringWidth(shown) : x + 0.75f * u;
         g.drawString(shown, tx, y + 0.86f * u);
+        if (symbols) badge(g, color, x + side/2, y + 3.3*u, u*.49);
 
         for (int k = 0; k < 4; k++) {
             Point2D c = castleCenter(color, k, bx, by, u);
@@ -505,6 +516,9 @@ public final class BoardPanel extends JPanel {
             }
         }
         float cx = x + u / 2, cy = y + u / 2;
+        if (symbols && square.type() == SquareType.HOME) badge(g, color, cx, cy, u*.29);
+        if (symbols && (square.type() == SquareType.START || square.type() == SquareType.ARROW))
+            badge(g, color, x + u*.23, y + u*.23, u*.17);
         switch (square.type()) {
             case START -> {
                 g.setColor(Theme.onPiece(color));
@@ -522,7 +536,8 @@ public final class BoardPanel extends JPanel {
                 g.fill(arrow(cx, cy, u * 0.34f, angle));
             }
             case QUESTION, SURPRISE -> {
-                String symbol = square.type() == SquareType.QUESTION ? "?" : "!";
+                String symbol = square.type() == SquareType.QUESTION
+                    ? (symbols ? "?" + square.questionDifficulty().name().charAt(0) : "?") : "!";
                 g.setFont(Fonts.ui(Fonts.Weight.BOLD, Math.max(10f, u * 0.56f)));
                 boolean darkInk = square.type() == SquareType.QUESTION && square.questionDifficulty() == Difficulty.MEDIUM;
                 g.setColor(square.type() == SquareType.SURPRISE ? BRASS_LIGHT : darkInk ? INK : Color.WHITE);
@@ -600,6 +615,7 @@ public final class BoardPanel extends JPanel {
         }
         String number = Integer.toString(piece.id() + 1);
         SoldierPiece.paint(g, color, cx, cy - radius * 0.12, radius, piece.id() + 1);
+        if (symbols) badge(g, color, cx + radius*.72, cy - radius*.8, Math.max(4, radius*.61));
         double h = SoldierPiece.height(radius);
         Shape hit = new RoundRectangle2D.Double(cx - radius * 1.3, cy - radius * 0.12 - h / 2, radius * 2.6, h, radius, radius);
         hits.add(new Hit(hit, player.id(), piece.id(),
