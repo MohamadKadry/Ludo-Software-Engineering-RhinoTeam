@@ -6,6 +6,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ComputerSetupTest {
+    @Test void shieldsAreOptionalForHumansAndComputers() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SetupPanel(new SetupPanelTest.RecordingActions());
+            ((JTextField) SetupPanelTest.find(panel, "playerName0")).setText("Alex");
+            var toggle = (JCheckBox) SetupPanelTest.find(panel, "captureShields");
+            ((JCheckBox) SetupPanelTest.find(panel, "versusComputer")).doClick();
+            for (boolean enabled : new boolean[]{false, true, false}) {
+                assertEquals(enabled, toggle.isSelected());
+                var state = GameFactory.create(panel.specifications(), Difficulty.EASY, new java.util.Random(1));
+                assertTrue(state.players().stream().allMatch(p -> p.shieldAvailable() == enabled));
+                toggle.doClick();
+            }
+        });
+    }
     @Test void computerModeIsRestrictedToEasyAndRestoresHumanNames() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var actions = new SetupPanelTest.RecordingActions();

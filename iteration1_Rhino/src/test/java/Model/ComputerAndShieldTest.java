@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ComputerAndShieldTest {
     private static final List<PlayerSpec> HUMAN = List.of(
-        new PlayerSpec("Human", PlayerColor.GREEN), new PlayerSpec("Friend", PlayerColor.YELLOW));
+        new PlayerSpec("Human", PlayerColor.GREEN, false, true), new PlayerSpec("Friend", PlayerColor.YELLOW, false, true));
     private static final List<PlayerSpec> CPU = List.of(
         new PlayerSpec("Human", PlayerColor.GREEN), new PlayerSpec("Computer 1", PlayerColor.YELLOW, true));
 
@@ -215,7 +215,7 @@ class ComputerAndShieldTest {
         for (int n = 2; n <= 4; n++) {
             List<PlayerSpec> specs = new ArrayList<>();
             for (int seat = 0; seat < n; seat++)
-                specs.add(new PlayerSpec("Player " + seat, PlayerColor.values()[seat], seat > 0));
+                specs.add(new PlayerSpec("Player " + seat, PlayerColor.values()[seat], seat > 0, true));
             for (int seed = 0; seed < 5; seed++) {
                 Random random = new Random(seed);
                 var state = GameFactory.create(specs, Difficulty.EASY, random);

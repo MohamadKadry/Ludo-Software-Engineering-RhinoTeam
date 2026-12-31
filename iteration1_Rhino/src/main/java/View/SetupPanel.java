@@ -37,6 +37,7 @@ public final class SetupPanel extends JPanel {
     private final PlayerColor[] chosen = new PlayerColor[4];
     private final List<LevelToken> levels = new ArrayList<>();
     private Difficulty difficulty = Difficulty.EASY;
+    private final JCheckBox shields = new JCheckBox("Capture shields");
     private final JCheckBox computer = new JCheckBox("Play vs computer");
     private final String[] humanNames = new String[4];
     private boolean computerMode;
@@ -166,6 +167,13 @@ public final class SetupPanel extends JPanel {
         own.addActionListener(e -> { clearError(); openCustom.run(); });
         levels.add(own); tokens.add(own);
         c.gridy = 3; c.insets = new Insets(0, 0, 4, 0); col.add(tokens, c);
+        shields.setName("captureShields");
+        shields.setOpaque(false);
+        shields.setForeground(Theme.SOFT_TEXT);
+        shields.setFont(Fonts.ui(Fonts.Weight.MEDIUM, 13f));
+        shields.setToolTipText("Optional rule: each player can prevent one capture per game.");
+        c.gridy = 4;
+        col.add(shields, c);
         return col;
     }
 
@@ -400,7 +408,7 @@ public final class SetupPanel extends JPanel {
     public List<PlayerSpec> specifications() {
         List<PlayerSpec> result = new ArrayList<>();
         for (int i = 0; i < (Integer) count.getSelectedItem(); i++)
-            result.add(new PlayerSpec(names.get(i).getText(), chosen[i], computerMode && i > 0));
+            result.add(new PlayerSpec(names.get(i).getText(), chosen[i], computerMode && i > 0, shields.isSelected()));
         return result;
     }
 

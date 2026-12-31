@@ -51,7 +51,7 @@ On Easy, check **Play vs computer** in setup. The first seat is human and the ot
 one to three seats are computer opponents. The computer rolls and chooses legal moves
 automatically. Medium, Hard and Custom remain local multiplayer.
 
-Each player starts with one shield in every game, on every level. When an opponent
+Capture shields are off by default. Check **Capture shields** in setup to give each player one shield on any level. When an opponent
 lands on a capturable piece's square, the defender can use the shield or save it for
 later. The prompt appears after the moving piece arrives. Using it prevents capture,
 so both pieces stay together on the landing square; movement and normal turn rules

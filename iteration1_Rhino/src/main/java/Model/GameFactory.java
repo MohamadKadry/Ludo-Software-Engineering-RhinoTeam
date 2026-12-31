@@ -32,7 +32,9 @@ public final class GameFactory {
                     throw new IllegalArgumentException("Player " + (i + 1) + " has the same name as Player " + (other.id() + 1) + ". Each player needs a different name.");
             if (spec.color() == null) throw new IllegalArgumentException("Choose a color for Player " + (i + 1) + ".");
             if (!colors.add(spec.color())) throw new IllegalArgumentException("Each player needs a different color. " + spec.color().label() + " is already selected.");
-            players.add(new Player(i, spec.name().strip(), spec.color(), spec.computer()));
+            Player player = new Player(i, name, spec.color(), spec.computer());
+            player.restoreShield(spec.shield());
+            players.add(player);
         }
         return new GameState(players, BoardFactory.create(settings, random));
     }

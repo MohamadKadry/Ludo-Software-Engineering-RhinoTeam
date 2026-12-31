@@ -328,9 +328,9 @@ public final class GamePanel extends JPanel {
             Theme.setText(playerNames[i], Bidi.isolate(p.name()), isCurrent ? Fonts.Weight.BOLD : Fonts.Weight.MEDIUM, 14.5f);
             playerNames[i].setForeground(isCurrent ? Theme.TEXT : Theme.MUTED);
             playerNames[i].setToolTipText(p.name() + " (" + p.color().label() + ")" + (isCurrent ? ", current player" : ""));
-            playerStats[i].setText(finished + "/4 finished · Shield: " + (p.shieldAvailable() ? "Ready" : "Used") + (snapshot.losesNextTurn().contains(i) ? " · skip" : ""));
+            playerStats[i].setText(finished + "/4 finished" + (p.shieldAvailable() ? " · Shield ready" : "") + (snapshot.losesNextTurn().contains(i) ? " · skip" : ""));
             playerStats[i].setToolTipText((p.computer() ? "Computer · " : "")
-                + (p.shieldAvailable() ? "One shield available" : "Shield already spent")
+                + (p.shieldAvailable() ? "One shield available" : "No shield available")
                 + (snapshot.losesNextTurn().contains(i) ? " · skips next turn" : ""));
             playerDots[i].color = Theme.piece(p.color()); playerDots[i].ring = isCurrent; playerDots[i].repaint();
         }
