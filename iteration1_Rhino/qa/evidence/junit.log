@@ -1,15 +1,15 @@
 Thanks for using JUnit! Support its development at https://junit.org/sponsoring
 
-Test run finished after 46817 ms
-[        73 containers found      ]
+Test run finished after 47741 ms
+[        82 containers found      ]
 [         0 containers skipped    ]
-[        73 containers started    ]
+[        82 containers started    ]
 [         0 containers aborted    ]
-[        73 containers successful ]
+[        82 containers successful ]
 [         0 containers failed     ]
-[       408 tests found           ]
+[       450 tests found           ]
 [         0 tests skipped         ]
-[       408 tests started         ]
+[       450 tests started         ]
 [         0 tests aborted         ]
-[       408 tests successful      ]
+[       450 tests successful      ]
 [         0 tests failed          ]

@@ -34,6 +34,12 @@ Deleting the `data` folder gives a fresh start with the built-in questions.
 - Custom lets you choose the board, dice, timer and special squares.
 - Continue saved game restores one local game. Starting another replaces it. An unfinished turn resumes before the pending roll. Keep the data folder to retain the save.
 
+## Board assistance and game timeline
+
+- **Move preview**: after a roll, hover over a highlighted piece or focus its numbered button with Tab. The gold outline marks its legal landing before any question or surprise. There is no preview for an automatic move.
+- **Shapes**: toggle this during play to match the badges on pieces, castles, start squares, arrows, home lanes and player indicators. Green uses a circle, yellow a square, blue a diamond and red a triangle. Question labels show E, M or H for difficulty.
+- **Timeline**: open it beside Player ranking to search the last 250 events, newest first. Try a name, "Double Block", "castle", "shield" or "Timeout". The clock and computer turns pause while reading. Escape returns to play and preserves an existing pause. The log is local to this session and starts fresh on Continue.
+
 ## Learning dashboard
 
 After a match, choose **Learning dashboard** on the podium or the finished board.
@@ -101,7 +107,7 @@ $env:JAVA_HOME = 'C:\path\to\jdk-19'
 .\build.ps1 -Test -GuiTest  # all tests
 ```
 
-The project closure build passed 408 JUnit tests, including Swing tests. The JUnit runner is in `tools/lib`, so no download is needed.
+The project closure build passed 450 JUnit tests, including Swing tests. The JUnit runner is in `tools/lib`, so no download is needed.
 
 An optional `pom.xml` is supplied for IDEs: `mvn test package` creates `target/Rhino-iteration3.jar`. The checked build path is `build.ps1`.
 

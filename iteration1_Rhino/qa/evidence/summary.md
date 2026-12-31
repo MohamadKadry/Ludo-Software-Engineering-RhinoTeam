@@ -1,14 +1,14 @@
-# Rhino release QA - 2026-12-27T17:19:46.431087800Z
+# Rhino release QA - 2026-12-31T13:44:25.063526100Z
 
 JDK 19.0.2+7
 
-PASS - manifest and 199 compiled files/resources match. JAR SHA-256: `574292978305c1baec4891abce4ba9e5187ee9a259faf1c180dfeb3ffa448e7b`
+PASS - manifest and 216 compiled files/resources match. JAR SHA-256: `9d14c0303eb96fbd5395aa3531811af171704b279365c6e81b115fa937308baf`
 
 PASS - detected missing SQLite driver in deliberately incomplete copy.
 
 PASS: visible main window and 40 questions loaded on first launch
 
-PASS - JUnit including Swing: 408 successful, none skipped or aborted.
+PASS - JUnit including Swing: 450 successful, none skipped or aborted.
 
 ```text
 SQLite: 40 original questions verified after reopen
