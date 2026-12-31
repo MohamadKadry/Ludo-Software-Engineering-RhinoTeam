@@ -24,6 +24,7 @@ public interface GameActions {
     default void questionShown(Model.Question question) { }
     default void questionExpired(String id, int wrongIndex) { answerQuestion(id, wrongIndex); }
     default void reviewAnswers() { }
+    default List<Model.TurnManager.Event> timeline() { return List.of(); }
 
     /** Opens the list of finished games. */
     default void history() { }

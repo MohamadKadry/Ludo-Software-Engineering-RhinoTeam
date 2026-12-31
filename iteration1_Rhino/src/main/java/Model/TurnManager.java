@@ -21,6 +21,42 @@ public final class TurnManager {
     private java.util.Map<Integer, Integer> landings = java.util.Map.of();
     private long finishedAt;
     private String message;
+    public record Event(long seconds, String action, String detail) { }
+    private final java.util.ArrayDeque<Event> events = new java.util.ArrayDeque<>();
+    private String action;
+    private final int[][] previous = new int[4][4];
+
+    /** Track final positions, including changes caused by a question or a surprise. */
+    private String positionNotes(boolean describe) {
+        StringBuilder notes = new StringBuilder();
+        for (Player owner : state.players()) {
+            for (Piece piece : owner.pieces()) {
+                int before = previous[owner.id()][piece.id()];
+                int now = piece.progress();
+                previous[owner.id()][piece.id()] = now;
+                if (!describe || now == before) continue;
+                if (piece.inCastle()) {
+                    notes.append(" Back to castle: ").append(owner.name()).append(", piece ").append(piece.id()+1).append(".");
+                } else if (MovementRules.onSharedRoute(state.board(), owner, piece)) {
+                    for (Piece other : owner.pieces()) {
+                        if (other != piece && other.progress() == now) {
+                            notes.append(" Double Block: ").append(owner.name()).append(", pieces ")
+                                .append(other.id()+1).append(" and ").append(piece.id()+1).append(".");
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return notes.toString();
+    }
+
+    public List<Event> timeline() { return List.copyOf(events); }
+
+    private void log(String kind, String detail) {
+        if (events.size() == 250) events.removeFirst();
+        events.addLast(new Event(clock.elapsedSeconds(), kind, detail));
+    }
     // Surprise state
     private SurpriseOutcome lastSurprise;
     private final Set<Integer> losesNextTurn = new HashSet<>();
@@ -66,6 +102,8 @@ public final class TurnManager {
         this.surprises = Objects.requireNonNull(surprises);
         this.movement = Objects.requireNonNull(movement); this.clock = Objects.requireNonNull(clock);
         message = state.currentPlayer().name() + " starts. Roll the die.";
+        positionNotes(false);
+        log("Start", message);
     }
 
     public boolean shieldPending() { return movement.awaitingShield(); }
@@ -76,6 +114,7 @@ public final class TurnManager {
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return reject("Choose an opponent's piece to send back first.");
         if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
         if (phase != TurnPhase.READY_TO_ROLL) return reject("Choose an eligible piece before rolling again.");
+        action = "Roll";
         boolean bonus = bonusRollNext;
         DiceStrategy using = bonus ? bonusDice : dice;
         DiceRoll rolled;
@@ -127,6 +166,7 @@ public final class TurnManager {
         if (phase == TurnPhase.AWAITING_SURPRISE_TARGET) return chooseSurpriseTarget(playerId, pieceId);
         if (phase == TurnPhase.AWAITING_ANSWER) return reject("Answer the question first.");
         if (phase != TurnPhase.AWAITING_SELECTION) return reject("Roll the die before selecting a piece.");
+        action = "Move";
         MoveResult result = movement.move(state, playerId, pieceId, lastDice);
         if (!result.accepted()) return reject(result.message());
         phase = TurnPhase.READY_TO_ROLL; available = List.of();
@@ -205,10 +245,15 @@ public final class TurnManager {
      * capture and can set off another special square). Any 6 rolled before still gives another roll.
      */
     public MoveResult answer(String questionId, int answerIndex) {
+        return answer(questionId, answerIndex, false);
+    }
+
+    public MoveResult answer(String questionId, int answerIndex, boolean expired) {
         if (shieldPending()) return new MoveResult(false, "Wait for the shield decision.");
         if (phase != TurnPhase.AWAITING_ANSWER || question == null) return reject("There is no question to answer.");
         if (!question.id().equals(questionId)) return reject("That is not the current question.");
         if (answerIndex < 0 || answerIndex > 3) return reject("Choose one of the four answers.");
+        action = expired ? "Timeout" : "Answer";
         boolean correct = question.isCorrect(answerIndex);
         int steps = Math.abs(QuestionEffect.steps(question.difficulty(), correct));
         int player = questionOwner;
@@ -244,6 +289,7 @@ public final class TurnManager {
     private MoveResult chooseSurpriseTarget(int playerId, int pieceId) {
         PieceRef choice = new PieceRef(playerId, pieceId);
         if (!surpriseTargets.contains(choice)) return reject("Choose one of the highlighted opponent pieces.");
+        action = "Surprise";
         int moved = movement.moveBack(state, playerId, pieceId, surpriseSteps);
         Player victim = state.players().get(playerId);
         String text = victim.name() + "'s piece " + (pieceId + 1) + " goes back " + moved + (moved == 1 ? " square." : " squares.")
@@ -289,6 +335,7 @@ public final class TurnManager {
     private MoveResult accept(String text) {
         message = skippedNote.isEmpty() ? text : text.replace(nextPrompt(), skippedNote + nextPrompt());
         skippedNote = "";
+        log(action, "Roll".equals(action) ? message : message + positionNotes(true));
         return new MoveResult(true, message);
     }
     private MoveResult reject(String text) { message = text; return new MoveResult(false, text); }
@@ -311,6 +358,9 @@ public final class TurnManager {
         ultraTurnOnStart.clear(); ultraTurnOnStart.addAll(turn.ultraTurnOnStart());
         phase = state.finished() ? TurnPhase.FINISHED : TurnPhase.READY_TO_ROLL;
         message = "Game continued. " + state.currentPlayer().name() + (bonusRollNext ? " rolls the UltraBoost extra turn." : " can roll now.");
+        events.clear();
+        positionNotes(false);
+        log("Resume", message);
     }
 
     public boolean computerTurn() {

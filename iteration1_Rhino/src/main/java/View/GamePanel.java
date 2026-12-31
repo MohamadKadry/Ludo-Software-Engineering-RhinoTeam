@@ -27,6 +27,7 @@ public final class GamePanel extends JPanel {
     private final DiceView dieView = new DiceView(DiceView.Kind.STANDARD);
     private final JLabel die = Theme.label("–", 30f, Fonts.Weight.BOLD, Theme.TEXT);
     private final JLabel last = Theme.label("No roll yet", 13f, Fonts.Weight.REGULAR, Theme.MUTED);
+    private final JButton timeline = Theme.button("timeline", "Timeline", Theme.Kind.SECONDARY);
     private final JButton learning = Theme.button("learning", "Learning dashboard", Theme.Kind.PRIMARY);
     private final JButton roll = Theme.button("roll", "Roll die", Theme.Kind.PRIMARY);
     private final JButton[] pieces = new JButton[4];
@@ -184,6 +185,9 @@ public final class GamePanel extends JPanel {
         status.getDocument().putProperty(TextAttribute.RUN_DIRECTION, TextAttribute.RUN_DIRECTION_LTR);
         status.getAccessibleContext().setAccessibleName("Game messages");
         messages.add(status);
+        // Wrapping text has no measured width on first layout. Keep it from pushing the timeline off screen.
+        messages.setMinimumSize(new Dimension(180, 58));
+        messages.setPreferredSize(new Dimension(300, 78));
         messages.setMaximumSize(new Dimension(Integer.MAX_VALUE, 86));
         rail.add(messages);
         rail.add(Box.createVerticalStrut(10));
@@ -208,7 +212,21 @@ public final class GamePanel extends JPanel {
         JScrollPane ranks = new JScrollPane(rankingArea);
         ranks.setBorder(null); ranks.setOpaque(false); ranks.getViewport().setOpaque(false); rankingArea.setForeground(Theme.MUTED);
         ranks.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
-        rail.add(Theme.label("Player ranking", 13f, Fonts.Weight.SEMIBOLD, Theme.TEXT));
+        JPanel rankHeader = new JPanel(new BorderLayout());
+        rankHeader.setOpaque(false);
+        rankHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        rankHeader.add(Theme.label("Player ranking", 13f, Fonts.Weight.SEMIBOLD, Theme.TEXT), BorderLayout.WEST);
+        timeline.setPreferredSize(new Dimension(112, 30));
+        timeline.setToolTipText("Review recent rolls, moves and answers");
+        timeline.addActionListener(e -> {
+            if (shown == null) return;
+            boolean resume = !shown.finished() && !actions.paused();
+            if (resume) actions.setPaused(true);
+            try { TimelineDialog.show(this, actions.timeline()); }
+            finally { if (resume) actions.setPaused(false); }
+        });
+        rankHeader.add(timeline, BorderLayout.EAST);
+        rail.add(rankHeader);
         rail.add(ranks);
         rail.add(Box.createVerticalGlue());
         publisher.addObserver(this::updatePlayerProgress);
@@ -228,6 +246,7 @@ public final class GamePanel extends JPanel {
         learning.setVisible(snapshot.finished());
         pause.setVisible(!snapshot.finished());
         boolean shieldWaiting = snapshot.phase() == TurnPhase.AWAITING_SHIELD;
+        timeline.setEnabled(!shieldWaiting && snapshot.phase() != TurnPhase.AWAITING_ANSWER);
         pause.setEnabled(!shieldWaiting);
         exit.setEnabled(!shieldWaiting);
         level.setText(levelName != null ? levelName.toUpperCase(java.util.Locale.ROOT) : switch (snapshot.board().gridSize()) {

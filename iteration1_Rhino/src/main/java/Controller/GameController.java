@@ -349,10 +349,14 @@ public void newGame() {
         }
     }
 
+    @Override public List<TurnManager.Event> timeline() {
+        return turns == null ? List.of() : turns.timeline();
+    }
+
     private void submitAnswer(String questionId, int answerIndex, boolean expired) {
         if (turns == null || shieldPending()) return;
         Question asked = turns.snapshot().question();
-        MoveResult result = turns.answer(questionId, answerIndex);
+        MoveResult result = turns.answer(questionId, answerIndex, expired);
         if (!result.accepted() || asked == null) return;
         GameSnapshot.AnswerOutcome outcome = turns.snapshot().lastAnswer();
         attempts.add(new LearningReport.Attempt(outcome.playerId(), asked, expired ? -1 : answerIndex));
